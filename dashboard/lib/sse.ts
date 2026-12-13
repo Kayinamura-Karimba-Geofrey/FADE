@@ -1,20 +1,28 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-/** Subscribes to the case event stream and invalidates the queue on updates. */
 export function useCaseEvents() {
   const queryClient = useQueryClient();
+  const [connected, setConnected] = useState(false);
+
   useEffect(() => {
     const source = new EventSource("/api/proxy/v1/events/stream", {
       withCredentials: true,
     });
     const invalidate = () => {
-      queryClient.invalidateQueries({ queryKey: ["cases"] });
-      queryClient.invalidateQueries({ queryKey: ["case-metrics"] });
+      void queryClient.invalidateQueries({ queryKey: ["cases"] });
+      void queryClient.invalidateQueries({ queryKey: ["case-metrics"] });
     };
+
+    source.onopen = () => {
+      setConnected(true);
+      invalidate();
+    };
+    source.onerror = () => setConnected(false);
     source.addEventListener("case_created", invalidate);
     source.addEventListener("case_updated", invalidate);
-    source.addEventListener("stats_tick", invalidate);
     return () => source.close();
   }, [queryClient]);
+
+  return connected;
 }

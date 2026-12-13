@@ -1,19 +1,26 @@
 /** Typed helpers over the BFF proxy. Never returns raw identifiers. */
 
-export type CaseStatus = "OPEN" | "IN_REVIEW" | "ESCALATED" | "RESOLVED" | "REOPENED";
+export type CaseStatus =
+  | "OPEN"
+  | "IN_REVIEW"
+  | "ESCALATED"
+  | "RESOLVED"
+  | "REOPENED";
 export type CaseSource = "DECISION" | "STEP_UP_FAILED" | "QA_SAMPLE" | "MANUAL";
 export type Outcome = "FRAUD" | "LEGIT" | "INCONCLUSIVE";
 
 export type CaseItem = {
   id: number;
   source: CaseSource;
-  decision_class: string | null;	account_ref: string;
-	assignee_ref: string;
-	decision_ref: string;
+  decision_class: string | null;
+  account_ref: string;
+  assignee_ref: string;
+  decision_ref: string;
   linked_refs: string[];
   risk_score: number;
   amount_total: number;
-  priority: number;	status: CaseStatus;
+  priority: number;
+  status: CaseStatus;
   outcome: Outcome | null;
   reason_code: string | null;
   pending_approval: boolean;
@@ -25,6 +32,7 @@ export type CaseItem = {
   version: number;
   opened_at: string;
   resolved_at: string | null;
+  follow_up_at?: string | null;
 };
 
 export type CaseEvent = {
@@ -37,7 +45,7 @@ export type CaseEvent = {
   payload: Record<string, unknown>;
 };
 
-export type CaseDetail = { case: CaseItem; timeline: CaseEvent[] };
+export type CaseDetail = { case: CaseItem; timeline: CaseEvent[] | null };
 
 export type CaseMetrics = {
   open: number;
@@ -89,24 +97,38 @@ export function idempotencyKey(): string {
 }
 
 export const api = {
-  queue: (params: { status?: string; assignee?: string; limit?: number }) => {
+  queue: (params: {
+    status?: string;
+    assignee?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
     const q = new URLSearchParams();
     if (params.status) q.set("status", params.status);
     if (params.assignee) q.set("assignee", params.assignee);
     if (params.limit) q.set("limit", String(params.limit));
-    return request<{ cases: CaseItem[]; total: number }>(`/v1/cases?${q.toString()}`);
+    if (params.offset) q.set("offset", String(params.offset));
+    return request<{ cases: CaseItem[]; total: number }>(
+      `/v1/cases?${q.toString()}`,
+    );
   },
   metrics: () => request<CaseMetrics>("/v1/cases/metrics"),
   case: (id: number) => request<CaseDetail>(`/v1/cases/${id}`),
   claim: (id: number, version: number) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/claim`, {
       method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey(), "If-Match": String(version) },
+      headers: {
+        "Idempotency-Key": idempotencyKey(),
+        "If-Match": String(version),
+      },
     }),
   release: (id: number, version: number) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/release`, {
       method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey(), "If-Match": String(version) },
+      headers: {
+        "Idempotency-Key": idempotencyKey(),
+        "If-Match": String(version),
+      },
     }),
   escalate: (id: number, version: number, reason: string) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/escalate`, {
@@ -123,7 +145,12 @@ export const api = {
   resolve: (
     id: number,
     version: number,
-    resolution: { outcome: Outcome; reason_code: string; confidence?: string; follow_up_at?: string },
+    resolution: {
+      outcome: Outcome;
+      reason_code: string;
+      confidence?: string;
+      follow_up_at?: string;
+    },
   ) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/resolve`, {
       method: "POST",
@@ -133,7 +160,10 @@ export const api = {
   approve: (id: number, version: number) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/approve`, {
       method: "POST",
-      headers: { "Idempotency-Key": idempotencyKey(), "If-Match": String(version) },
+      headers: {
+        "Idempotency-Key": idempotencyKey(),
+        "If-Match": String(version),
+      },
     }),
   reopen: (id: number, version: number, reason: string) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/reopen`, {

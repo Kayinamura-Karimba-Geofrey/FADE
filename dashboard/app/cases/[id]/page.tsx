@@ -1,11 +1,28 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { ApiError, api, type Outcome } from "@/lib/api";
+import {
+  ApiError,
+  api,
+  type CaseEvent,
+  type CaseItem,
+  type Outcome,
+} from "@/lib/api";
+import { Icon } from "@/components/icon";
+import {
+  CaseBadge,
+  EmptyState,
+  label,
+  LoadError,
+  number,
+  SlaBadge,
+  timestamp,
+} from "@/components/ui";
 
-const REASONS = [
+const reasons = [
   "CONFIRMED_FRAUD",
   "CUSTOMER_CONTACTED",
   "FALSE_POSITIVE",
@@ -13,290 +30,536 @@ const REASONS = [
   "DUPLICATE_CASE",
 ];
 
+type CaseAction = {
+  name:
+    | "note"
+    | "resolve"
+    | "approve"
+    | "claim"
+    | "release"
+    | "escalate"
+    | "reopen";
+  run: () => Promise<{ case: CaseItem } | { event: CaseEvent }>;
+  success: string;
+};
+
 export default function CasePage() {
-  const params = useParams<{ id: string }>();
-  const id = Number(params.id);
+  const { id: rawId } = useParams<{ id: string }>();
+  const id = Number(rawId);
+  return (
+    <CaseReview
+      key={rawId}
+      id={id}
+      validId={/^\d+$/.test(rawId) && Number.isSafeInteger(id) && id > 0}
+    />
+  );
+}
+
+function CaseReview({ id, validId }: { id: number; validId: boolean }) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
-  const [outcome, setOutcome] = useState<Outcome>("FRAUD");
-  const [reason, setReason] = useState(REASONS[0]);
+  const [outcome, setOutcome] = useState<Outcome | "">("");
+  const [reason, setReason] = useState("");
   const [followUp, setFollowUp] = useState("");
-  const [message, setMessage] = useState<string | null>(null);
-
-  const { data, isPending, error } = useQuery({
+  const [message, setMessage] = useState<{
+    text: string;
+    error?: boolean;
+  } | null>(null);
+  const { data, isPending, error, refetch } = useQuery({
     queryKey: ["case", id],
     queryFn: () => api.case(id),
-    enabled: Number.isFinite(id),
+    enabled: validId,
+  });
+  const action = useMutation({
+    mutationFn: (request: CaseAction) => request.run(),
+    onMutate: () => setMessage(null),
+    onSuccess: async (result, request) => {
+      if (request.name === "note") setNote("");
+      setMessage({
+        text:
+          request.name === "resolve" &&
+          "case" in result &&
+          result.case.pending_approval
+            ? "Resolution recorded. A second reviewer must approve it."
+            : request.success,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["case", id] }),
+        queryClient.invalidateQueries({ queryKey: ["cases"] }),
+        queryClient.invalidateQueries({ queryKey: ["case-metrics"] }),
+      ]);
+    },
+    onError: async (err) => {
+      setMessage({
+        text:
+          err instanceof ApiError
+            ? err.message
+            : "The action failed. Try again.",
+        error: true,
+      });
+      if (err instanceof ApiError && err.status === 409) await refetch();
+    },
   });
 
-  function onSuccess(text: string) {
-    setMessage(text);
-    setNote("");
-    queryClient.invalidateQueries({ queryKey: ["case", id] });
-    queryClient.invalidateQueries({ queryKey: ["cases"] });
-  }
+  const back = (
+    <Link href="/queue" className="back-link">
+      <Icon name="left" size={16} /> Review queue
+    </Link>
+  );
 
-  function onFailure(err: unknown) {
-    setMessage(err instanceof ApiError ? `${err.code}: ${err.message}` : "Action failed");
-  }
-
-  const claim = useMutation({
-    mutationFn: () => api.claim(id, data?.case.version ?? 0),
-    onSuccess: () => onSuccess("Case claimed."),
-    onError: onFailure,
-  });
-  const release = useMutation({
-    mutationFn: () => api.release(id, data?.case.version ?? 0),
-    onSuccess: () => onSuccess("Case returned to the queue."),
-    onError: onFailure,
-  });
-  const escalate = useMutation({
-    mutationFn: () => api.escalate(id, data?.case.version ?? 0, "ANALYST_ESCALATION"),
-    onSuccess: () => onSuccess("Case escalated."),
-    onError: onFailure,
-  });
-  const addNote = useMutation({
-    mutationFn: () => api.note(id, note),
-    onSuccess: () => onSuccess("Note added."),
-    onError: onFailure,
-  });
-  const resolve = useMutation({
-    mutationFn: () =>
-      api.resolve(id, data?.case.version ?? 0, {
-        outcome,
-        reason_code: reason,
-        confidence: "MEDIUM",
-        follow_up_at: followUp ? new Date(followUp).toISOString() : undefined,
-      }),
-    onSuccess: (res) =>
-      onSuccess(
-        res.case.pending_approval
-          ? "Resolution recorded and awaiting a second reviewer."
-          : "Case resolved and the label was published.",
-      ),
-    onError: onFailure,
-  });
-  const approve = useMutation({
-    mutationFn: () => api.approve(id, data?.case.version ?? 0),
-    onSuccess: () => onSuccess("Resolution approved."),
-    onError: onFailure,
-  });
-  const reopen = useMutation({
-    mutationFn: () => api.reopen(id, data?.case.version ?? 0, "REOPENED_BY_LEAD"),
-    onSuccess: () => onSuccess("Case reopened."),
-    onError: onFailure,
-  });
-
-  if (isPending) return <p role="status">Loading case…</p>;
-  if (error || !data) {
+  if (!validId || (error instanceof ApiError && error.status === 404)) {
     return (
-      <p role="alert" className="rounded border border-red-300 bg-red-50 p-3 text-sm text-red-800">
-        Could not load this case.
-      </p>
-    );
-  }
-
-  const c = data.case;
-  const resolved = c.status === "RESOLVED";
-
-  return (
-    <section className="grid gap-6 lg:grid-cols-3" aria-labelledby="case-heading">
-      <div className="space-y-4 lg:col-span-2">
-        <header>
-          <h1 id="case-heading" className="text-2xl font-semibold">
-            Case #{c.id}
-          </h1>
-          <p className="text-sm text-gray-600">
-            {c.account_ref} · {c.decision_class ?? c.source} · priority {c.priority} ·{" "}
-            {c.status.replace("_", " ").toLowerCase()}
-          </p>
-        </header>
-
-        {message && (
-          <p role="status" className="rounded border bg-white p-3 text-sm">
-            {message}
-          </p>
-        )}
-
-        <dl className="grid grid-cols-2 gap-3 rounded border bg-white p-4 text-sm sm:grid-cols-4">
-          <div>
-            <dt className="text-gray-500">Amount</dt>
-            <dd>{c.amount_total.toLocaleString()} RWF</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Risk score</dt>
-            <dd>{c.risk_score}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Linked decisions</dt>
-            <dd>{c.linked_refs.length}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Repeat account</dt>
-            <dd>{c.repeat_account ? "Yes" : "No"}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">SLA</dt>
-            <dd>{c.sla_state}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Opened</dt>
-            <dd>{new Date(c.opened_at).toLocaleString()}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Assignee</dt>
-            <dd className="font-mono text-xs">{c.assignee_ref || "Unassigned"}</dd>
-          </div>
-          <div>
-            <dt className="text-gray-500">Version</dt>
-            <dd>{c.version}</dd>
-          </div>
-        </dl>
-
-        <div className="space-y-2 rounded border bg-white p-4">
-          <h2 className="text-lg font-medium">Resolution</h2>
-          <div className="flex flex-wrap items-end gap-3">
-            <label className="text-sm">
-              <span className="block text-gray-700">Outcome</span>
-              <select
-                className="rounded border px-2 py-1"
-                value={outcome}
-                onChange={(e) => setOutcome(e.target.value as Outcome)}
-                disabled={resolved}
-              >
-                <option value="FRAUD">Fraud</option>
-                <option value="LEGIT">Legitimate</option>
-                <option value="INCONCLUSIVE">Inconclusive</option>
-              </select>
-            </label>
-            <label className="text-sm">
-              <span className="block text-gray-700">Reason</span>
-              <select
-                className="rounded border px-2 py-1"
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-                disabled={resolved}
-              >
-                {REASONS.map((r) => (
-                  <option key={r} value={r}>
-                    {r}
-                  </option>
-                ))}
-              </select>
-            </label>
-            {outcome === "INCONCLUSIVE" && (
-              <label className="text-sm">
-                <span className="block text-gray-700">Follow up by</span>
-                <input
-                  type="date"
-                  className="rounded border px-2 py-1"
-                  value={followUp}
-                  onChange={(e) => setFollowUp(e.target.value)}
-                  required
-                />
-              </label>
-            )}
-            <button
-              type="button"
-              className="rounded bg-blue-600 px-3 py-1.5 text-sm text-white disabled:opacity-50"
-              onClick={() => resolve.mutate()}
-              disabled={resolved || resolve.isPending}
-            >
-              {resolve.isPending ? "Saving…" : "Record resolution"}
-            </button>
-          </div>
-          {c.pending_approval && (
-            <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
-              <p>
-                A second reviewer must approve this resolution before the label reaches the feedback
-                loop.
-              </p>
-              <button
-                type="button"
-                className="mt-2 rounded border px-3 py-1 text-sm"
-                onClick={() => approve.mutate()}
-                disabled={approve.isPending}
-              >
-                Approve resolution
-              </button>
-            </div>
-          )}
-        </div>
-
-        <div className="space-y-2 rounded border bg-white p-4">
-          <h2 className="text-lg font-medium">Note</h2>
-          <label className="block text-sm">
-            <span className="sr-only">Case note</span>
-            <textarea
-              className="w-full rounded border px-2 py-1"
-              rows={3}
-              maxLength={2000}
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              placeholder="Notes must not contain phone numbers, emails or card numbers."
-            />
-          </label>
-          <button
-            type="button"
-            className="rounded border px-3 py-1 text-sm disabled:opacity-50"
-            onClick={() => addNote.mutate()}
-            disabled={note.trim().length === 0 || addNote.isPending}
-          >
-            Add note
-          </button>
-        </div>
-
-        <div className="rounded border bg-white p-4">
-          <h2 className="mb-2 text-lg font-medium">Timeline</h2>
-          <ol className="space-y-2 text-sm">
-            {data.timeline.map((ev) => (
-              <li key={ev.id} className="border-l-2 border-gray-200 pl-3">
-                <p className="font-medium">{ev.type.replace(/_/g, " ")}</p>
-                <p className="text-xs text-gray-600">
-                  {new Date(ev.at).toLocaleString()} · {ev.actor} ({ev.actor_role})
-                </p>
-                {typeof ev.payload.text === "string" && <p className="mt-1">{ev.payload.text}</p>}
-              </li>
-            ))}
-          </ol>
+      <div className="page-stack">
+        {back}
+        <div className="panel">
+          <EmptyState
+            title="Case not found"
+            detail="Return to the review queue to select a case."
+          />
         </div>
       </div>
+    );
+  }
+  if (isPending)
+    return (
+      <div className="page-stack">
+        {back}
+        <p role="status" className="panel panel-inset">
+          Loading case…
+        </p>
+      </div>
+    );
+  if (error || !data)
+    return (
+      <div className="page-stack">
+        {back}
+        <LoadError
+          title="Could not load this case"
+          error={error}
+          retry={() => void refetch()}
+          path={`/cases/${id}`}
+        />
+      </div>
+    );
 
-      <aside className="space-y-2 rounded border bg-white p-4 h-fit">
-        <h2 className="text-lg font-medium">Actions</h2>
-        <button
-          type="button"
-          className="w-full rounded border px-3 py-1.5 text-sm"
-          onClick={() => claim.mutate()}
-          disabled={(c.status !== "OPEN" && c.status !== "ESCALATED") || claim.isPending}
+  const c = data.case;
+  const canClaim =
+    c.status === "OPEN" || c.status === "ESCALATED" || c.status === "REOPENED";
+  const canResolve = c.status === "IN_REVIEW" || c.status === "ESCALATED";
+  const timeline = data.timeline ?? [];
+  const busy = action.isPending;
+
+  function recordResolution(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!outcome || !reason || (outcome === "INCONCLUSIVE" && !followUp))
+      return;
+    action.mutate({
+      name: "resolve",
+      run: () =>
+        api.resolve(id, c.version, {
+          outcome,
+          reason_code: reason,
+          confidence: "MEDIUM",
+          follow_up_at:
+            outcome === "INCONCLUSIVE"
+              ? new Date(followUp).toISOString()
+              : undefined,
+        }),
+      success: "Case resolved and the label was published.",
+    });
+  }
+
+  function submitNote(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const text = note.trim();
+    if (text)
+      action.mutate({
+        name: "note",
+        run: () => api.note(id, text),
+        success: "Note added.",
+      });
+  }
+
+  return (
+    <section className="page-stack" aria-labelledby="case-heading">
+      {back}
+      <header className="page-heading case-header">
+        <div>
+          <div className="case-title">
+            <h1 id="case-heading">Case #{c.id}</h1>
+            <CaseBadge item={c} />
+          </div>
+          <p>
+            <span className="mono">
+              {c.account_ref || "No account reference"}
+            </span>
+            <span aria-hidden="true"> · </span>
+            {label(c.decision_class || c.source)}
+          </p>
+        </div>
+        <SlaBadge state={c.sla_state} />
+      </header>
+
+      {message && (
+        <div
+          className="notice"
+          data-tone={message.error ? "red" : "green"}
+          role={message.error ? "alert" : "status"}
         >
-          Claim case
-        </button>
-        <button
-          type="button"
-          className="w-full rounded border px-3 py-1.5 text-sm"
-          onClick={() => release.mutate()}
-          disabled={c.status !== "IN_REVIEW" || release.isPending}
-        >
-          Return to queue
-        </button>
-        <button
-          type="button"
-          className="w-full rounded border px-3 py-1.5 text-sm"
-          onClick={() => escalate.mutate()}
-          disabled={c.status !== "IN_REVIEW" || escalate.isPending}
-        >
-          Escalate
-        </button>
-        <button
-          type="button"
-          className="w-full rounded border px-3 py-1.5 text-sm"
-          onClick={() => reopen.mutate()}
-          disabled={!resolved || reopen.isPending}
-        >
-          Reopen case
-        </button>
-      </aside>
+          <Icon name={message.error ? "alert" : "check"} />
+          <div>{message.text}</div>
+        </div>
+      )}
+
+      <dl className="summary-grid case-summary">
+        <div className="summary-card">
+          <dt>Transaction amount</dt>
+          <dd>
+            {number(c.amount_total)} <small>RWF</small>
+          </dd>
+        </div>
+        <div className="summary-card">
+          <dt>Priority</dt>
+          <dd>
+            {c.priority}
+            <small> / 100</small>
+          </dd>
+        </div>
+        <div className="summary-card">
+          <dt>Risk score</dt>
+          <dd>
+            {c.risk_score}
+            <small> / 100</small>
+          </dd>
+        </div>
+        <div className="summary-card">
+          <dt>Linked decisions</dt>
+          <dd>{number(c.linked_refs.length)}</dd>
+        </div>
+      </dl>
+
+      <div className="case-grid">
+        <div className="case-main">
+          <section className="panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Resolution</h2>
+                <p>Record the outcome of your investigation.</p>
+              </div>
+            </div>
+            <div className="panel-inset resolution-body">
+              {c.status === "RESOLVED" ? (
+                <dl className="resolution-summary">
+                  <div>
+                    <dt>Outcome</dt>
+                    <dd>{c.outcome ? label(c.outcome) : "—"}</dd>
+                  </div>
+                  <div>
+                    <dt>Reason</dt>
+                    <dd>{c.reason_code ? label(c.reason_code) : "—"}</dd>
+                  </div>
+                  {c.follow_up_at && (
+                    <div>
+                      <dt>Follow-up</dt>
+                      <dd>{timestamp(c.follow_up_at)}</dd>
+                    </div>
+                  )}
+                  {c.resolved_at && (
+                    <div>
+                      <dt>Resolved</dt>
+                      <dd>{timestamp(c.resolved_at)}</dd>
+                    </div>
+                  )}
+                </dl>
+              ) : canResolve ? (
+                <form className="resolution-form" onSubmit={recordResolution}>
+                  <label className="field">
+                    Outcome
+                    <select
+                      value={outcome}
+                      required
+                      onChange={(e) =>
+                        setOutcome(e.target.value as Outcome | "")
+                      }
+                    >
+                      <option value="" disabled>
+                        Select outcome
+                      </option>
+                      <option value="FRAUD">Fraud</option>
+                      <option value="LEGIT">Legitimate</option>
+                      <option value="INCONCLUSIVE">Inconclusive</option>
+                    </select>
+                  </label>
+                  <label className="field">
+                    Reason
+                    <select
+                      value={reason}
+                      required
+                      onChange={(e) => setReason(e.target.value)}
+                    >
+                      <option value="" disabled>
+                        Select reason
+                      </option>
+                      {reasons.map((value) => (
+                        <option key={value} value={value}>
+                          {label(value)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {outcome === "INCONCLUSIVE" && (
+                    <label className="field">
+                      Follow up by
+                      <input
+                        type="date"
+                        value={followUp}
+                        required
+                        onChange={(e) => setFollowUp(e.target.value)}
+                      />
+                    </label>
+                  )}
+                  <div className="resolution-submit">
+                    <button
+                      className="button button-primary"
+                      type="submit"
+                      disabled={busy}
+                    >
+                      {busy && action.variables?.name === "resolve"
+                        ? "Saving…"
+                        : "Record resolution"}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <p className="muted">Claim this case to record a resolution.</p>
+              )}
+              {c.pending_approval && (
+                <div className="notice" data-tone="amber">
+                  <Icon name="clock" />
+                  <div>
+                    <strong>Awaiting a second reviewer</strong>
+                    <p>
+                      Another reviewer must approve the outcome before it
+                      reaches the feedback loop.
+                    </p>
+                  </div>
+                  <button
+                    className="button button-small"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      action.mutate({
+                        name: "approve",
+                        run: () => api.approve(id, c.version),
+                        success: "Resolution approved.",
+                      })
+                    }
+                  >
+                    {busy && action.variables?.name === "approve"
+                      ? "Approving…"
+                      : "Approve resolution"}
+                  </button>
+                </div>
+              )}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-heading">
+              <div>
+                <h2>Activity</h2>
+                <p>Case events and analyst notes.</p>
+              </div>
+            </div>
+            <form className="panel-inset note-form" onSubmit={submitNote}>
+              <label className="field">
+                Case note
+                <textarea
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Add an observation or investigation detail…"
+                  aria-describedby="note-guidance"
+                />
+              </label>
+              <div className="note-footer">
+                <p id="note-guidance">
+                  Keep phone numbers, emails and card numbers out of case notes.
+                </p>
+                <button
+                  className="button button-small"
+                  disabled={busy || !note.trim()}
+                  type="submit"
+                >
+                  {busy && action.variables?.name === "note"
+                    ? "Adding…"
+                    : "Add note"}
+                </button>
+              </div>
+            </form>
+            {timeline.length > 0 ? (
+              <ol className="timeline">
+                {[...timeline].reverse().map((event) => (
+                  <li key={event.id}>
+                    <span className="timeline-dot" aria-hidden="true" />
+                    <div className="timeline-title">
+                      <strong>{label(event.type)}</strong>
+                      <time dateTime={event.at}>{timestamp(event.at)}</time>
+                    </div>
+                    <p className="timeline-meta">
+                      {event.actor}
+                      {event.actor_role && <> · {label(event.actor_role)}</>}
+                    </p>
+                    {typeof event.payload?.text === "string" && (
+                      <p className="timeline-note">{event.payload.text}</p>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            ) : (
+              <p className="panel-inset muted">No activity recorded yet.</p>
+            )}
+          </section>
+        </div>
+
+        <aside className="case-aside" aria-label="Case controls and context">
+          <section className="panel">
+            <div className="panel-heading">
+              <h2>Case actions</h2>
+            </div>
+            <div className="panel-inset case-actions">
+              {canClaim && (
+                <button
+                  className="button button-primary"
+                  disabled={busy}
+                  type="button"
+                  onClick={() =>
+                    action.mutate({
+                      name: "claim",
+                      run: () => api.claim(id, c.version),
+                      success: "Case claimed.",
+                    })
+                  }
+                >
+                  {busy && action.variables?.name === "claim"
+                    ? "Claiming…"
+                    : "Claim case"}
+                </button>
+              )}
+              {c.status === "IN_REVIEW" && (
+                <>
+                  <button
+                    className="button"
+                    disabled={busy}
+                    type="button"
+                    onClick={() =>
+                      action.mutate({
+                        name: "release",
+                        run: () => api.release(id, c.version),
+                        success: "Case returned to the queue.",
+                      })
+                    }
+                  >
+                    {busy && action.variables?.name === "release"
+                      ? "Returning…"
+                      : "Return to queue"}
+                  </button>
+                  <button
+                    className="button"
+                    disabled={busy}
+                    type="button"
+                    onClick={() =>
+                      action.mutate({
+                        name: "escalate",
+                        run: () =>
+                          api.escalate(id, c.version, "ANALYST_ESCALATION"),
+                        success: "Case escalated.",
+                      })
+                    }
+                  >
+                    {busy && action.variables?.name === "escalate"
+                      ? "Escalating…"
+                      : "Escalate case"}
+                  </button>
+                </>
+              )}
+              {c.status === "RESOLVED" && (
+                <button
+                  className="button"
+                  disabled={busy}
+                  type="button"
+                  onClick={() =>
+                    action.mutate({
+                      name: "reopen",
+                      run: () => api.reopen(id, c.version, "REOPENED_BY_LEAD"),
+                      success: "Case reopened.",
+                    })
+                  }
+                >
+                  {busy && action.variables?.name === "reopen"
+                    ? "Reopening…"
+                    : "Reopen case"}
+                </button>
+              )}
+            </div>
+          </section>
+
+          <section className="panel">
+            <div className="panel-heading">
+              <h2>Case details</h2>
+            </div>
+            <dl className="panel-inset detail-list">
+              <div>
+                <dt>Assignee</dt>
+                <dd className={c.assignee_ref ? "mono" : undefined}>
+                  {c.assignee_ref || "Unassigned"}
+                </dd>
+              </div>
+              <div>
+                <dt>Source</dt>
+                <dd>{label(c.source)}</dd>
+              </div>
+              <div>
+                <dt>Opened</dt>
+                <dd>{timestamp(c.opened_at)}</dd>
+              </div>
+              {c.sla_due_at && (
+                <div>
+                  <dt>SLA due</dt>
+                  <dd>{timestamp(c.sla_due_at)}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Repeat account</dt>
+                <dd>{c.repeat_account ? "Yes" : "No"}</dd>
+              </div>
+              {c.decision_ref && (
+                <div>
+                  <dt>Primary decision</dt>
+                  <dd className="mono">{c.decision_ref}</dd>
+                </div>
+              )}
+              <div>
+                <dt>Version</dt>
+                <dd>{c.version}</dd>
+              </div>
+            </dl>
+            {c.linked_refs.length > 0 && (
+              <details className="linked-details">
+                <summary>Linked decision references</summary>
+                <ul>
+                  {c.linked_refs.map((ref) => (
+                    <li key={ref} className="mono">
+                      {ref}
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
+          </section>
+        </aside>
+      </div>
     </section>
   );
 }

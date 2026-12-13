@@ -16,6 +16,10 @@ type wrapResponseWriter struct {
 	status int
 }
 
+func (w *wrapResponseWriter) Unwrap() http.ResponseWriter {
+	return w.ResponseWriter
+}
+
 func (w *wrapResponseWriter) WriteHeader(code int) {
 	if w.status == 0 {
 		w.status = code

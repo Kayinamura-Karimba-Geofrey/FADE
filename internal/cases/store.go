@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"math"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -324,27 +324,29 @@ func (s *Store) mutate(ctx context.Context, id int64, version int, to Status, ev
 				return fmt.Errorf("%w: %v", ErrIllegalTransition, err)
 			}
 		}
-		args := append([]any{now, id}, setArgs...)
-		query := fmt.Sprintf("UPDATE cases SET %s, last_activity_at=$1, version=version+1 WHERE id=$2", setClause)
-		if _, err := tx.Exec(ctx, query, args...); err != nil {
-			return err
-		}
-		if err := s.appendEvent(ctx, tx, id, actor, role, eventType, payload, now); err != nil {
-			return err
-		}
-		if err := s.enqueue(ctx, tx, "case.actions", fmt.Sprint(id), map[string]any{
-			"case_id": id, "action": eventType, "status": string(to), "at": now,
-		}); err != nil {
-			return err
-		}
-		c, err := s.getTx(ctx, tx, id)
-		if err != nil {
-			return err
-		}
-		out = c
-		return nil
+		out, err = s.writeMutation(ctx, tx, id, to, eventType, actor, role, setClause, setArgs, payload, now)
+		return err
 	})
 	return out, err
+}
+
+// writeMutation persists a transition after the caller locks and validates the case.
+func (s *Store) writeMutation(ctx context.Context, tx pgx.Tx, id int64, to Status, eventType,
+	actor, role, setClause string, setArgs []any, payload map[string]any, now time.Time) (*Case, error) {
+	args := append([]any{now, id}, setArgs...)
+	query := fmt.Sprintf("UPDATE cases SET %s, last_activity_at=$1, version=version+1 WHERE id=$2", setClause)
+	if _, err := tx.Exec(ctx, query, args...); err != nil {
+		return nil, err
+	}
+	if err := s.appendEvent(ctx, tx, id, actor, role, eventType, payload, now); err != nil {
+		return nil, err
+	}
+	if err := s.enqueue(ctx, tx, "case.actions", fmt.Sprint(id), map[string]any{
+		"case_id": id, "action": eventType, "status": string(to), "at": now,
+	}); err != nil {
+		return nil, err
+	}
+	return s.getTx(ctx, tx, id)
 }
 
 func (s *Store) lockTx(ctx context.Context, tx pgx.Tx, id int64) (*Case, error) {
@@ -656,23 +658,20 @@ func (s *Store) writeLabel(ctx context.Context, tx pgx.Tx, cur *Case, in Resolut
 }
 
 func (s *Store) writePropagatedLabel(ctx context.Context, tx pgx.Tx, cur *Case, eventID, label string, now time.Time) error {
-	var exists bool
-	if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM labels WHERE event_id=$1)`, eventID).Scan(&exists); err != nil {
+	inserted, err := tx.Exec(ctx, `
+		INSERT INTO labels (event_id, label, source, scenario, created_at)
+		VALUES ($1,$2,'PROPAGATED',$3,$4)
+		ON CONFLICT (event_id) DO NOTHING`, eventID, label, cur.DecisionClass, now)
+	if err != nil {
 		return err
 	}
-	if exists {
+	if inserted.RowsAffected() == 0 {
 		return nil
 	}
 	mature := now.Add(s.cfg.LabelMature)
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO label_history (event_id, label, source, case_id, at, mature_at)
 		VALUES ($1,$2,'PROPAGATED',$3,$4,$5)`, eventID, label, cur.ID, now, mature); err != nil {
-		return err
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO labels (event_id, label, source, scenario, created_at)
-		VALUES ($1,$2,'PROPAGATED',$3,$4)
-		ON CONFLICT (event_id) DO NOTHING`, eventID, label, cur.DecisionClass, now); err != nil {
 		return err
 	}
 	return s.enqueue(ctx, tx, "labels.feedback", eventID, map[string]any{
@@ -703,6 +702,7 @@ func (s *Store) RejectApproval(ctx context.Context, id int64, actor, role, reaso
 		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE cases SET status='IN_REVIEW', pending_approval=FALSE, sla_paused_at=NULL,
+				outcome=NULL, reason_code=NULL, outcome_confidence=NULL, follow_up_at=NULL, propagate_linked=FALSE,
 				last_activity_at=$1, version=version+1 WHERE id=$2`, now, id); err != nil {
 			return err
 		}
@@ -724,31 +724,42 @@ func (s *Store) Reopen(ctx context.Context, id int64, actor, role, reason string
 	if strings.TrimSpace(reason) == "" {
 		return nil, ErrReasonRequired
 	}
-	now := time.Now().UTC()
-	cur, err := s.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if cur.Status != StatusResolved {
-		return nil, fmt.Errorf("%w: only resolved cases can be reopened", ErrIllegalTransition)
-	}
-	if cur.ResolvedAt != nil && now.Sub(*cur.ResolvedAt) > 7*24*time.Hour {
-		return nil, fmt.Errorf("%w: the reopen window has closed", ErrIllegalTransition)
-	}
-	// A reopened case invalidates its label: the verdict is appended to, never
-	// rewritten, so the history stays auditable.
-	if _, err := s.pool.Exec(ctx, `
-		UPDATE label_history SET superseded_at=$2
-		WHERE case_id=$1 AND superseded_by IS NULL AND superseded_at IS NULL`, id, now); err != nil {
-		return nil, err
-	}
-	// A reopened case gets a fresh SLA clock: the original one elapsed long ago
-	// and would otherwise re-escalate on the next sweep.
-	due := SLADueAt(cur.Source, cur.DecisionClass, s.cfg.SLA, now)
-	return s.mutate(ctx, id, version, StatusReopened, "reopened", actor, role,
-		"status=$3, outcome=NULL, resolved_at=NULL, pending_approval=FALSE, reason_code=$4, sla_due_at=$5, sla_paused_at=NULL",
-		[]any{string(StatusReopened), NormalizeReason(reason), due},
-		map[string]any{"reason": reason}, now)
+	var out *Case
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		cur, err := s.lockTx(ctx, tx, id)
+		if err != nil {
+			return err
+		}
+		if version > 0 && cur.Version != version {
+			return ErrVersionConflict
+		}
+		if cur.Status != StatusResolved {
+			return fmt.Errorf("%w: only resolved cases can be reopened", ErrIllegalTransition)
+		}
+		now := time.Now().UTC()
+		if cur.ResolvedAt != nil && now.Sub(*cur.ResolvedAt) > 7*24*time.Hour {
+			return fmt.Errorf("%w: the reopen window has closed", ErrIllegalTransition)
+		}
+		if _, err := tx.Exec(ctx, `
+			WITH superseded AS (
+				UPDATE label_history SET superseded_at=$2
+				WHERE case_id=$1 AND superseded_by IS NULL AND superseded_at IS NULL
+				RETURNING event_id, label, source, at
+			)
+			DELETE FROM labels l USING superseded s
+			WHERE l.event_id=s.event_id AND l.label=s.label AND l.source=s.source AND l.created_at=s.at`,
+			id, now); err != nil {
+			return err
+		}
+		due := SLADueAt(cur.Source, cur.DecisionClass, s.cfg.SLA, now)
+		out, err = s.writeMutation(ctx, tx, id, StatusReopened, "reopened", actor, role,
+			`status=$3, outcome=NULL, resolved_at=NULL, pending_approval=FALSE, reason_code=$4,
+				sla_due_at=$5, sla_paused_at=NULL, outcome_confidence=NULL, follow_up_at=NULL,
+				approved_by=NULL, propagate_linked=FALSE`,
+			[]any{string(StatusReopened), NormalizeReason(reason), due}, map[string]any{"reason": reason}, now)
+		return err
+	})
+	return out, err
 }
 
 // AddNote stores a redaction-checked analyst note on the timeline.
@@ -883,15 +894,15 @@ type AccountDecision struct {
 
 // AccountSummary aggregates 30 days of activity for an account.
 type AccountSummary struct {
-	AccountID        string         `json:"account_id"`
-	Decisions30d     int            `json:"decisions_30d"`
-	ByDecision       map[string]int `json:"by_decision"`
-	AmountTotal30d   int64          `json:"amount_total_30d"`
-	DistinctRecip    int            `json:"distinct_recipients_30d"`
-	DistinctDevices  int            `json:"distinct_devices_30d"`
-	PriorCases       int            `json:"prior_cases"`
-	PriorOutcomes    map[string]int `json:"prior_outcomes"`
-	RepeatFraud      bool           `json:"repeat_fraud"`
+	AccountID       string         `json:"account_id"`
+	Decisions30d    int            `json:"decisions_30d"`
+	ByDecision      map[string]int `json:"by_decision"`
+	AmountTotal30d  int64          `json:"amount_total_30d"`
+	DistinctRecip   int            `json:"distinct_recipients_30d"`
+	DistinctDevices int            `json:"distinct_devices_30d"`
+	PriorCases      int            `json:"prior_cases"`
+	PriorOutcomes   map[string]int `json:"prior_outcomes"`
+	RepeatFraud     bool           `json:"repeat_fraud"`
 }
 
 // AccountTimeline returns decisions for an account within [from,to], keyset
@@ -1044,9 +1055,9 @@ type GraphEdge struct {
 
 // AccountGraph is the related-entities view for an account.
 type AccountGraph struct {
-	Nodes      []GraphNode `json:"nodes"`
-	Edges      []GraphEdge `json:"edges"`
-	Truncated  bool        `json:"truncated"`
+	Nodes     []GraphNode `json:"nodes"`
+	Edges     []GraphEdge `json:"edges"`
+	Truncated bool        `json:"truncated"`
 }
 
 // AccountGraph builds a depth-1 recipient/cycle graph from stored decisions.
@@ -1270,7 +1281,7 @@ func (s *Store) Metrics(ctx context.Context, now time.Time) (Metrics, error) {
 		now.Add(-7*24*time.Hour)).Scan(&m.MedianResolution)
 
 	rows, err := s.pool.Query(ctx,
-		`SELECT outcome, count(*) FROM cases WHERE outcome IS NOT NULL GROUP BY outcome`)
+		`SELECT outcome, count(*) FROM cases WHERE status='RESOLVED' AND outcome IS NOT NULL GROUP BY outcome`)
 	if err != nil {
 		return m, err
 	}

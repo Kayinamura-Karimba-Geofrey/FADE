@@ -23,6 +23,42 @@ import (
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/obs"
 )
 
+func TestCaseViewsMaskStoredIdentifiers(t *testing.T) {
+	server := &Server{deps: Deps{PseudonymKey: "case-view-test"}}
+	p := server.pseudonym()
+	analyst, lead := "internal-analyst", "internal-lead"
+	item := &cases.Case{
+		AccountID: "internal-account", PrimaryDecision: "internal-decision",
+		LinkedDecisions: []string{"internal-linked"}, Assignee: &analyst, ApprovedBy: &lead,
+	}
+	view := server.caseView(item)
+	if view.AssigneeRef != p.ID("usr", analyst) || view.ApprovedBy == nil || *view.ApprovedBy != p.ID("usr", lead) {
+		t.Fatalf("unexpected analyst references: %+v", view)
+	}
+	if view.AccountID != "" || view.PrimaryDecision != "" || view.Assignee != nil || view.LinkedDecisions != nil {
+		t.Fatalf("case response contains unmasked reference fields: %+v", view.Case)
+	}
+	if item.AccountID != "internal-account" || item.PrimaryDecision != "internal-decision" || item.Assignee == nil || len(item.LinkedDecisions) != 1 {
+		t.Fatalf("rendering changed the stored case: %+v", item)
+	}
+
+	events := []cases.CaseEvent{{Actor: analyst, Payload: map[string]any{
+		"assignee": analyst, "previous_assignee": analyst, "approved_by": lead,
+		"decision_id": "internal-decision", "text": "Review completed",
+	}}}
+	masked := maskEvents(p, events)[0]
+	want := map[string]any{
+		"assignee": p.ID("usr", analyst), "previous_assignee": p.ID("usr", analyst), "approved_by": p.ID("usr", lead),
+		"decision_id": p.ID("dec", "internal-decision"), "text": "Review completed",
+	}
+	if masked.Actor != p.ID("usr", analyst) || !reflect.DeepEqual(masked.Payload, want) {
+		t.Fatalf("unexpected timeline projection: %+v", masked)
+	}
+	if events[0].Actor != analyst || events[0].Payload["decision_id"] != "internal-decision" {
+		t.Fatalf("rendering changed the stored timeline: %+v", events)
+	}
+}
+
 // caseTestEnv is a real Postgres-backed router: real migrations, real SQL, real
 // JWTs. Only the decision pipeline is absent, because no case endpoint needs it.
 type caseTestEnv struct {

@@ -71,10 +71,11 @@ services:
       - |
         set -eu
         RP="rpk -X brokers=redpanda:9092"
-        $$RP topic create txn.raw --partitions 12 --replicas 1
-        $$RP topic create txn.decisions --partitions 12 --replicas 1
-        $$RP topic create txn.dead --partitions 3 --replicas 1
-        $$RP topic create labels.feedback --partitions 3 --replicas 1
+        # Idempotent: a re-run against an existing cluster must not fail.
+        $$RP topic create txn.raw --partitions 12 --replicas 1 || true
+        $$RP topic create txn.decisions --partitions 12 --replicas 1 || true
+        $$RP topic create txn.dead --partitions 3 --replicas 1 || true
+        $$RP topic create labels.feedback --partitions 3 --replicas 1 || true
         echo "topics created:"
         $$RP topic list
 
@@ -269,10 +270,15 @@ services:
       dockerfile: dashboard/Dockerfile
     restart: unless-stopped
     profiles: [app]
+    depends_on:
+      decision-api:
+        condition: service_healthy
+    environment:
+      API_BASE_URL: http://decision-api:8080
     ports:
       - "3000:3000"
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
       interval: 10s
       timeout: 5s
       retries: 12

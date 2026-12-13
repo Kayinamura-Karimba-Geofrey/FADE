@@ -165,7 +165,10 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
               ? new Date(followUp).toISOString()
               : undefined,
         }),
-      success: "Case resolved and the label was published.",
+      success:
+        outcome === "INCONCLUSIVE"
+          ? "Case resolved as inconclusive. Follow-up scheduled."
+          : "Case resolved. Feedback label recorded.",
     });
   }
 

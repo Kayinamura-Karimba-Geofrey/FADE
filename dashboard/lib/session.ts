@@ -51,9 +51,15 @@ export async function clearSession(): Promise<void> {
   jar.set(REFRESH_COOKIE, "", cookieOptions(0));
 }
 
-export async function readSession(): Promise<{ access?: string; refresh?: string }> {
+export async function readSession(): Promise<{
+  access?: string;
+  refresh?: string;
+}> {
   const jar = await cookies();
-  return { access: jar.get(ACCESS_COOKIE)?.value, refresh: jar.get(REFRESH_COOKIE)?.value };
+  return {
+    access: jar.get(ACCESS_COOKIE)?.value,
+    refresh: jar.get(REFRESH_COOKIE)?.value,
+  };
 }
 
 /** Rotates the refresh token pair. Returns the new access token, or null. */
@@ -67,7 +73,8 @@ export async function refreshSession(): Promise<string | null> {
     cache: "no-store",
   });
   if (!res.ok) {
-    await clearSession();
+    if (res.status !== 401)
+      throw new Error("The decision API could not refresh the session.");
     return null;
   }
   const session = (await res.json()) as SessionPayload;
@@ -75,9 +82,16 @@ export async function refreshSession(): Promise<string | null> {
   return session.access_token;
 }
 
-export function problem(status: number, code: string, detail: string): Response {
+export function problem(
+  status: number,
+  code: string,
+  detail: string,
+): Response {
   return new Response(JSON.stringify({ status, code, detail }), {
     status,
-    headers: { "Content-Type": "application/problem+json" },
+    headers: {
+      "Content-Type": "application/problem+json",
+      "Cache-Control": "no-store",
+    },
   });
 }

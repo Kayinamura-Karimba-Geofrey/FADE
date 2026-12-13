@@ -8,7 +8,10 @@ const PUBLIC = ["/login", "/api/auth/login", "/api/auth/refresh"];
  */
 export function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  if (PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+  if (
+    pathname === "/api/health" ||
+    PUBLIC.some((p) => pathname === p || pathname.startsWith(`${p}/`))
+  ) {
     return NextResponse.next();
   }
   const hasSession =

@@ -15,9 +15,10 @@ type principalKey struct{}
 
 // Principal is the authenticated caller.
 type Principal struct {
-	Subject string
-	Role    string
-	Scopes  map[string]bool
+	Subject   string
+	Role      string
+	Scopes    map[string]bool
+	ExpiresAt time.Time
 }
 
 // HasScope reports whether the caller holds scope.
@@ -122,6 +123,9 @@ func (a *Auth) Authenticate(next http.Handler) http.Handler {
 			return
 		}
 		p := &Principal{Subject: claimString(claims, "sub"), Role: role, Scopes: map[string]bool{}}
+		if expiresAt, _ := claims.GetExpirationTime(); expiresAt != nil {
+			p.ExpiresAt = expiresAt.Time
+		}
 		for _, s := range RoleScopes[role] {
 			p.Scopes[s] = true
 		}

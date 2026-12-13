@@ -189,12 +189,29 @@ func TestStoreLifecycleFourEyesAndLabels(t *testing.T) {
 		t.Fatal("propagation must skip an already-labelled decision")
 	}
 
+	if _, err := store.Reopen(ctx, created.ID, "lead-1", "lead", "chargeback received", approved.Version-1); err != ErrVersionConflict {
+		t.Fatalf("want version conflict when reopening with stale data, got %v", err)
+	}
+	if labels := countLabels(t, ctx, store, "dec-1"); labels != 1 {
+		t.Fatalf("a rejected reopen must leave the case label active, got %d labels", labels)
+	}
+
 	reopened, err := store.Reopen(ctx, created.ID, "lead-1", "lead", "chargeback received", approved.Version)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if reopened.Status != StatusReopened || reopened.Outcome != nil {
 		t.Fatalf("reopened case = %+v", reopened)
+	}
+	if labels := countLabels(t, ctx, store, "dec-1"); labels != 0 {
+		t.Fatalf("a successful reopen must supersede the case label, got %d active labels", labels)
+	}
+	var currentLabels int
+	if err := store.pool.QueryRow(ctx, `SELECT count(*) FROM labels WHERE event_id IN ('dec-1', 'dec-linked')`).Scan(&currentLabels); err != nil {
+		t.Fatal(err)
+	}
+	if currentLabels != 0 {
+		t.Fatalf("a successful reopen must remove the superseded current labels, got %d", currentLabels)
 	}
 
 	timeline, err := store.Timeline(ctx, created.ID)

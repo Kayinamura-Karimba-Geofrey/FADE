@@ -13,12 +13,57 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/cases"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/events"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/features"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/obs"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/pipeline"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/rules"
 )
+
+type streamRecorder struct {
+	*httptest.ResponseRecorder
+	cancel    context.CancelFunc
+	deadlines []time.Time
+}
+
+func (w *streamRecorder) Flush() {
+	w.ResponseRecorder.Flush()
+	w.cancel()
+}
+
+func (w *streamRecorder) SetWriteDeadline(deadline time.Time) error {
+	w.deadlines = append(w.deadlines, deadline)
+	return nil
+}
+
+func TestCaseStreamFlushesThroughRouterMiddleware(t *testing.T) {
+	auth := NewAuth(AuthConfig{Secret: "stream-test-secret"})
+	handler := NewRouter(Deps{
+		Logger: slog.Default(), Metrics: obs.NewMetrics("stream-test"), Auth: auth,
+		Cases: cases.NewStore(nil, cases.DefaultConfig()),
+	})
+	token, err := auth.SignToken("stream-analyst", "analyst", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	req := httptest.NewRequest(http.MethodGet, "/v1/events/stream", nil).WithContext(ctx)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Accept-Encoding", "gzip")
+	res := &streamRecorder{ResponseRecorder: httptest.NewRecorder(), cancel: cancel}
+	handler.ServeHTTP(res, req)
+	if res.Code != http.StatusOK || !res.Flushed || res.Body.String() != ": connected\n\n" {
+		t.Fatalf("stream did not flush its first frame: status=%d flushed=%t body=%q", res.Code, res.Flushed, res.Body.String())
+	}
+	if got := res.Header().Get("Content-Type"); got != "text/event-stream" {
+		t.Fatalf("stream content type=%q", got)
+	}
+	if len(res.deadlines) != 2 || res.deadlines[0].IsZero() || !res.deadlines[1].IsZero() {
+		t.Fatalf("stream must bound each write and clear the deadline when idle: %v", res.deadlines)
+	}
+}
 
 const testRules = `{
  "rule_set":"apitest","version":1,"author":"test",

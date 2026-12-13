@@ -51,7 +51,7 @@ export default function LoginPage() {
         setError(
           res.status >= 500
             ? "Sign-in is temporarily unavailable. Try again."
-            : res.status === 429
+            : res.status === 429 || res.status === 423
               ? "Too many attempts. Wait a moment and try again."
               : "Check your username and password and try again.",
         );

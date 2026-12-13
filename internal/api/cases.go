@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"strconv"
 	"strings"
@@ -41,13 +42,18 @@ func (s *Server) caseView(c *cases.Case) caseView {
 	for _, d := range c.LinkedDecisions {
 		linked = append(linked, p.ID("dec", d))
 	}
+	masked := *c
 	v := caseView{
-		Case: c, AccountRef: p.ID("acct", c.AccountID),
+		Case: &masked, AccountRef: p.ID("acct", c.AccountID),
 		DecisionRef: p.ID("dec", c.PrimaryDecision), LinkedRefs: linked,
 		AgeMinutes: int(time.Since(c.OpenedAt).Minutes()),
 	}
 	if c.Assignee != nil && *c.Assignee != "" {
 		v.AssigneeRef = p.ID("usr", *c.Assignee)
+	}
+	if c.ApprovedBy != nil {
+		approver := p.ID("usr", *c.ApprovedBy)
+		v.ApprovedBy = &approver
 	}
 	// Internal user ids are never displayed; the dashboard shows the ref.
 	v.AccountID = ""
@@ -73,10 +79,21 @@ func (s *Server) caseView(c *cases.Case) caseView {
 }
 
 func maskEvents(p *cases.Pseudonymizer, events []cases.CaseEvent) []cases.CaseEvent {
-	for i := range events {
-		events[i].Actor = p.ID("usr", events[i].Actor)
+	masked := make([]cases.CaseEvent, 0, len(events))
+	for _, event := range events {
+		event.Actor = p.ID("usr", event.Actor)
+		event.Payload = maps.Clone(event.Payload)
+		for _, key := range []string{"assignee", "previous_assignee", "approved_by"} {
+			if value, ok := event.Payload[key].(string); ok {
+				event.Payload[key] = p.ID("usr", value)
+			}
+		}
+		if value, ok := event.Payload["decision_id"].(string); ok {
+			event.Payload["decision_id"] = p.ID("dec", value)
+		}
+		masked = append(masked, event)
 	}
-	return events
+	return masked
 }
 
 func (s *Server) requireCases(w http.ResponseWriter, r *http.Request) *cases.Store {
@@ -443,7 +460,7 @@ func (s *Server) dryRunRules(w http.ResponseWriter, r *http.Request) {
 		"hours": in.Hours, "evaluated": len(rows), "fires": fires,
 		"per_rule_fires": perRule, "overlap_with_current_hold_block": overlap,
 		"projected_fires_per_day": projectedPerDay,
-		"labeled": labeled, "true_positives": tp, "false_positives": fp,
+		"labeled":                 labeled, "true_positives": tp, "false_positives": fp,
 		"false_negatives": fn, "precision": precision, "recall": recall,
 		"caveats": []string{
 			"evaluated against stored feature snapshots; ML not included",
@@ -984,6 +1001,16 @@ func (s *Server) eventStream(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "Unauthenticated", "login required")
 		return
 	}
+	ctx := r.Context()
+	if !p.ExpiresAt.IsZero() {
+		if !time.Now().Before(p.ExpiresAt) {
+			writeProblem(w, r, http.StatusUnauthorized, "INVALID_TOKEN", "Invalid token", "the bearer token has expired")
+			return
+		}
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, p.ExpiresAt)
+		defer cancel()
+	}
 	sseConnsMu.Lock()
 	if sseConns[p.Subject] >= 3 {
 		sseConnsMu.Unlock()
@@ -1001,17 +1028,25 @@ func (s *Server) eventStream(w http.ResponseWriter, r *http.Request) {
 		sseConnsMu.Unlock()
 	}()
 
-	flusher, ok := w.(http.Flusher)
-	if !ok {
-		writeProblem(w, r, http.StatusInternalServerError, "NO_FLUSH", "Streaming unavailable", "response writer does not support flushing")
-		return
+	controller := http.NewResponseController(w)
+	writeFrame := func(format string, args ...any) error {
+		// Bound each write without applying the server's deadline to the entire stream.
+		err := controller.SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if err != nil && !errors.Is(err, http.ErrNotSupported) {
+			return err
+		}
+		defer controller.SetWriteDeadline(time.Time{})
+		if _, err := fmt.Fprintf(w, format, args...); err != nil {
+			return err
+		}
+		return controller.Flush()
 	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
-	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
-	w.WriteHeader(http.StatusOK)
-	flusher.Flush()
+	if err := writeFrame(": connected\n\n"); err != nil {
+		return
+	}
 
 	lastID := int64(0)
 	if v := strings.TrimSpace(r.Header.Get("Last-Event-ID")); v != "" {
@@ -1027,8 +1062,8 @@ func (s *Server) eventStream(w http.ResponseWriter, r *http.Request) {
 	poll := time.NewTicker(1 * time.Second)
 	defer poll.Stop()
 
-	writeEvent := func(ev cases.CaseEvent) {
-		c, _ := store.Get(r.Context(), ev.CaseID)
+	writeEvent := func(ev cases.CaseEvent) error {
+		c, _ := store.Get(ctx, ev.CaseID)
 		status, assignee, version := "", "", 0
 		if c != nil {
 			status = string(c.Status)
@@ -1045,29 +1080,35 @@ func (s *Server) eventStream(w http.ResponseWriter, r *http.Request) {
 			"id": ev.CaseID, "status": status, "assignee": assignee,
 			"version": version, "type": ev.Type,
 		})
-		fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.ID, name, data)
-		flusher.Flush()
+		return writeFrame("id: %d\nevent: %s\ndata: %s\n\n", ev.ID, name, data)
 	}
 
 	for {
 		select {
-		case <-r.Context().Done():
+		case <-ctx.Done():
 			return
 		case <-heartbeat.C:
-			fmt.Fprint(w, ": heartbeat\n\n")
-			flusher.Flush()
+			if err := writeFrame(": heartbeat\n\n"); err != nil {
+				return
+			}
 		case <-stats.C:
-			m, _ := store.Metrics(r.Context(), time.Now().UTC())
+			m, err := store.Metrics(ctx, time.Now().UTC())
+			if err != nil {
+				continue
+			}
 			data, _ := json.Marshal(m)
-			fmt.Fprintf(w, "event: stats_tick\ndata: %s\n\n", data)
-			flusher.Flush()
+			if err := writeFrame("event: stats_tick\ndata: %s\n\n", data); err != nil {
+				return
+			}
 		case <-poll.C:
-			events, err := store.EventsAfter(r.Context(), lastID, 100)
+			events, err := store.EventsAfter(ctx, lastID, 100)
 			if err != nil {
 				continue
 			}
 			for _, ev := range events {
-				writeEvent(ev)
+				if err := writeEvent(ev); err != nil {
+					return
+				}
 				if ev.ID > lastID {
 					lastID = ev.ID
 				}

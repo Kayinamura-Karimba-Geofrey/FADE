@@ -366,3 +366,32 @@ func TestCaseAPIRequiresAuthAndScopes(t *testing.T) {
 		t.Fatalf("analyst users: %d %s", res.Code, res.Body)
 	}
 }
+
+func TestCasePermissions(t *testing.T) {
+	c := &cases.Case{Status: cases.StatusResolved, PendingApproval: true}
+	events := []cases.CaseEvent{{Type: "resolved", Actor: "previous"}, {Type: "resolved", Actor: "current"}, {Type: "note", Actor: "previous"}}
+	for _, role := range []string{"analyst", "lead", "admin", "auditor"} {
+		p := &Principal{Subject: "previous", Role: role, Scopes: map[string]bool{}}
+		for _, scope := range RoleScopes[role] {
+			p.Scopes[scope] = true
+		}
+		reviewer := role == "admin" || role == "lead"
+		perms := casePermissions(p, c, events)
+		if perms["approve"] != reviewer || perms["reject"] != reviewer || perms["reopen"] {
+			t.Errorf("%s pending: %v", role, perms)
+		}
+		for _, key := range []string{"note", "write", "resolve"} {
+			if perms[key] != (role != "auditor") {
+				t.Errorf("%s: unexpected %s", role, key)
+			}
+		}
+		p.Subject = "current"
+		if casePermissions(p, c, events)["approve"] || casePermissions(p, c, nil)["approve"] {
+			t.Error("self or unknown resolver allowed")
+		}
+		done := casePermissions(p, &cases.Case{Status: cases.StatusResolved}, events)
+		if done["reopen"] != reviewer || done["approve"] || done["reject"] {
+			t.Errorf("%s completed: %v", role, done)
+		}
+	}
+}

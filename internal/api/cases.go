@@ -197,6 +197,10 @@ func (s *Server) listCases(w http.ResponseWriter, r *http.Request) {
 			f.Statuses = append(f.Statuses, cases.Status(part))
 		}
 	}
+	f.PendingOnly = q.Get("pending_approval") == "true"
+	if f.PendingOnly && len(f.Statuses) == 0 {
+		f.Statuses = []cases.Status{cases.StatusResolved}
+	}
 	if len(f.Statuses) == 0 {
 		f.Statuses = []cases.Status{cases.StatusOpen, cases.StatusInReview, cases.StatusEscalated, cases.StatusReopened}
 	}
@@ -241,6 +245,27 @@ func (s *Server) listCases(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"cases": views, "total": total})
 }
 
+func casePermissions(p *Principal, c *cases.Case, events []cases.CaseEvent) map[string]bool {
+	perms := map[string]bool{
+		"write":   p.HasScope("cases:write"),
+		"note":    p.HasScope("cases:note"),
+		"resolve": p.HasScope("cases:resolve"),
+		"reopen":  p.HasScope("cases:reopen") && c.Status == cases.StatusResolved && !c.PendingApproval,
+		"reject":  c.PendingApproval && p.HasScope("cases:approve"),
+		"approve": false,
+	}
+	// Timeline is oldest first. Match the store's latest resolver check before masking actors.
+	if perms["reject"] {
+		for i := len(events) - 1; i >= 0; i-- {
+			if events[i].Type == "resolved" {
+				perms["approve"] = events[i].Actor != "" && events[i].Actor != p.Subject
+				break
+			}
+		}
+	}
+	return perms
+}
+
 func (s *Server) getCase(w http.ResponseWriter, r *http.Request) {
 	store := s.requireCases(w, r)
 	if store == nil {
@@ -261,7 +286,8 @@ func (s *Server) getCase(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
-		"case": s.caseView(c), "timeline": maskEvents(s.pseudonym(), events),
+		"permissions": casePermissions(PrincipalFrom(r.Context()), c, events),
+		"case":        s.caseView(c), "timeline": maskEvents(s.pseudonym(), events),
 	})
 }
 

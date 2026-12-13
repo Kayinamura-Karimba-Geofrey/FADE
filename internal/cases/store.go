@@ -78,6 +78,7 @@ type Resolution struct {
 // Filter scopes a queue query.
 type Filter struct {
 	Statuses      []Status
+	PendingOnly   bool
 	Assignee      string
 	Unassigned    bool
 	Source        Source
@@ -239,6 +240,9 @@ func (s *Store) List(ctx context.Context, f Filter) ([]*Case, int, error) {
 			vals[i] = string(st)
 		}
 		add("status = ANY($%d)", vals)
+	}
+	if f.PendingOnly {
+		where = append(where, "pending_approval")
 	}
 	if f.Assignee != "" {
 		add("assignee = $%d", f.Assignee)

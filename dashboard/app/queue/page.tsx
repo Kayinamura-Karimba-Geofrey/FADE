@@ -24,6 +24,7 @@ const filters = [
   { label: "Open", key: "open", status: "OPEN" },
   { label: "In review", key: "in-review", status: "IN_REVIEW" },
   { label: "Escalated", key: "escalated", status: "ESCALATED" },
+  { label: "Awaiting approval", key: "pending", status: "RESOLVED" },
   { label: "Resolved", key: "resolved", status: "RESOLVED" },
 ];
 const pageSize = 10;
@@ -151,9 +152,14 @@ function ReviewQueue() {
   const offset = (page - 1) * pageSize;
   const connected = useCaseEvents();
   const queue = useQuery({
-    queryKey: ["cases", filter.status, page],
+    queryKey: ["cases", filter.key, page],
     queryFn: () =>
-      api.queue({ status: filter.status, limit: pageSize, offset }),
+      api.queue({
+        pendingOnly: filter.key === "pending",
+        status: filter.status,
+        limit: pageSize,
+        offset,
+      }),
     refetchInterval: 30_000,
   });
   const metrics = useQuery({
@@ -253,7 +259,7 @@ function ReviewQueue() {
         <nav className="filter-nav" aria-label="Filter cases by status">
           {filters.map((option) => (
             <Link
-              key={option.status}
+              key={option.key}
               href={queueHref(option.key)}
               scroll={false}
               aria-current={option.key === filter.key ? "page" : undefined}

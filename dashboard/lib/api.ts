@@ -45,7 +45,14 @@ export type CaseEvent = {
   payload: Record<string, unknown>;
 };
 
-export type CaseDetail = { case: CaseItem; timeline: CaseEvent[] | null };
+export type CaseDetail = {
+  permissions: Record<
+    "write" | "note" | "resolve" | "approve" | "reject" | "reopen",
+    boolean
+  >;
+  case: CaseItem;
+  timeline: CaseEvent[] | null;
+};
 
 export type CaseMetrics = {
   open: number;
@@ -99,11 +106,13 @@ export function idempotencyKey(): string {
 export const api = {
   queue: (params: {
     status?: string;
+    pendingOnly?: boolean;
     assignee?: string;
     limit?: number;
     offset?: number;
   }) => {
     const q = new URLSearchParams();
+    if (params.pendingOnly) q.set("pending_approval", "true");
     if (params.status) q.set("status", params.status);
     if (params.assignee) q.set("assignee", params.assignee);
     if (params.limit) q.set("limit", String(params.limit));
@@ -164,6 +173,12 @@ export const api = {
         "Idempotency-Key": idempotencyKey(),
         "If-Match": String(version),
       },
+    }),
+  reject: (id: number, version: number, reason: string) =>
+    request<{ case: CaseItem }>(`/v1/cases/${id}/reject-approval`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey() },
+      body: JSON.stringify({ version, reason }),
     }),
   reopen: (id: number, version: number, reason: string) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/reopen`, {

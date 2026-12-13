@@ -1,6 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useCaseEvents } from "@/lib/sse";
 import { api } from "@/lib/api";
 import { Icon } from "@/components/icon";
 import {
@@ -70,6 +71,7 @@ function Breakdown({
 }
 
 export default function MetricsPage() {
+  useCaseEvents();
   const { data, isPending, isFetching, error, refetch, dataUpdatedAt } =
     useQuery({
       queryKey: ["case-metrics"],

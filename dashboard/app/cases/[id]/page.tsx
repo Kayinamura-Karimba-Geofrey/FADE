@@ -1,5 +1,5 @@
 "use client";
-
+import { useCaseEvents } from "@/lib/sse";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -35,6 +35,7 @@ type CaseAction = {
     | "note"
     | "resolve"
     | "approve"
+    | "reject"
     | "claim"
     | "release"
     | "escalate"
@@ -57,6 +58,8 @@ export default function CasePage() {
 
 function CaseReview({ id, validId }: { id: number; validId: boolean }) {
   const queryClient = useQueryClient();
+  useCaseEvents();
+  const [rejection, setRejection] = useState("");
   const [note, setNote] = useState("");
   const [outcome, setOutcome] = useState<Outcome | "">("");
   const [reason, setReason] = useState("");
@@ -69,11 +72,13 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
     queryKey: ["case", id],
     queryFn: () => api.case(id),
     enabled: validId,
+    refetchInterval: 30000,
   });
   const action = useMutation({
     mutationFn: (request: CaseAction) => request.run(),
     onMutate: () => setMessage(null),
     onSuccess: async (result, request) => {
+      if (request.name === "reject") setRejection("");
       if (request.name === "note") setNote("");
       setMessage({
         text:
@@ -143,9 +148,14 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
     );
 
   const c = data.case;
+  const perms = data.permissions;
   const canClaim =
-    c.status === "OPEN" || c.status === "ESCALATED" || c.status === "REOPENED";
-  const canResolve = c.status === "IN_REVIEW" || c.status === "ESCALATED";
+    perms?.write &&
+    (c.status === "OPEN" ||
+      c.status === "ESCALATED" ||
+      c.status === "REOPENED");
+  const canResolve =
+    perms?.resolve && (c.status === "IN_REVIEW" || c.status === "ESCALATED");
   const timeline = data.timeline ?? [];
   const busy = action.isPending;
 
@@ -334,7 +344,11 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
                   </div>
                 </form>
               ) : (
-                <p className="muted">Claim this case to record a resolution.</p>
+                <p className="muted">
+                  {perms?.resolve
+                    ? "Claim this case to record a resolution."
+                    : "No resolution recorded."}
+                </p>
               )}
               {c.pending_approval && (
                 <div className="notice" data-tone="amber">
@@ -346,23 +360,57 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
                       reaches the feedback loop.
                     </p>
                   </div>
+                  {perms?.approve && (
+                    <button
+                      className="button button-small"
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        action.mutate({
+                          name: "approve",
+                          run: () => api.approve(id, c.version),
+                          success: "Resolution approved.",
+                        })
+                      }
+                    >
+                      {busy && action.variables?.name === "approve"
+                        ? "Approving…"
+                        : "Approve resolution"}
+                    </button>
+                  )}
+                </div>
+              )}
+              {c.pending_approval && perms?.reject && (
+                <form
+                  className="note-form"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    if (busy || !rejection.trim()) return;
+                    action.mutate({
+                      name: "reject",
+                      run: () => api.reject(id, c.version, rejection.trim()),
+                      success: "Resolution rejected. Case returned to review.",
+                    });
+                  }}
+                >
+                  <label className="field">
+                    Reason for rejection
+                    <textarea
+                      required
+                      rows={3}
+                      value={rejection}
+                      onChange={(event) => setRejection(event.target.value)}
+                      disabled={busy}
+                    />
+                  </label>
                   <button
                     className="button button-small"
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      action.mutate({
-                        name: "approve",
-                        run: () => api.approve(id, c.version),
-                        success: "Resolution approved.",
-                      })
-                    }
+                    disabled={busy || !rejection.trim()}
+                    type="submit"
                   >
-                    {busy && action.variables?.name === "approve"
-                      ? "Approving…"
-                      : "Approve resolution"}
+                    Reject and return to review
                   </button>
-                </div>
+                </form>
               )}
             </div>
           </section>
@@ -374,33 +422,36 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
                 <p>Case events and analyst notes.</p>
               </div>
             </div>
-            <form className="panel-inset note-form" onSubmit={submitNote}>
-              <label className="field">
-                Case note
-                <textarea
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  rows={3}
-                  maxLength={2000}
-                  placeholder="Add an observation or investigation detail…"
-                  aria-describedby="note-guidance"
-                />
-              </label>
-              <div className="note-footer">
-                <p id="note-guidance">
-                  Keep phone numbers, emails and card numbers out of case notes.
-                </p>
-                <button
-                  className="button button-small"
-                  disabled={busy || !note.trim()}
-                  type="submit"
-                >
-                  {busy && action.variables?.name === "note"
-                    ? "Adding…"
-                    : "Add note"}
-                </button>
-              </div>
-            </form>
+            {perms?.note && (
+              <form className="panel-inset note-form" onSubmit={submitNote}>
+                <label className="field">
+                  Case note
+                  <textarea
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    rows={3}
+                    maxLength={2000}
+                    placeholder="Add an observation or investigation detail…"
+                    aria-describedby="note-guidance"
+                  />
+                </label>
+                <div className="note-footer">
+                  <p id="note-guidance">
+                    Keep phone numbers, emails and card numbers out of case
+                    notes.
+                  </p>
+                  <button
+                    className="button button-small"
+                    disabled={busy || !note.trim()}
+                    type="submit"
+                  >
+                    {busy && action.variables?.name === "note"
+                      ? "Adding…"
+                      : "Add note"}
+                  </button>
+                </div>
+              </form>
+            )}
             {timeline.length > 0 ? (
               <ol className="timeline">
                 {[...timeline].reverse().map((event) => (
@@ -427,86 +478,91 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
         </div>
 
         <aside className="case-aside" aria-label="Case controls and context">
-          <section className="panel">
-            <div className="panel-heading">
-              <h2>Case actions</h2>
-            </div>
-            <div className="panel-inset case-actions">
-              {canClaim && (
-                <button
-                  className="button button-primary"
-                  disabled={busy}
-                  type="button"
-                  onClick={() =>
-                    action.mutate({
-                      name: "claim",
-                      run: () => api.claim(id, c.version),
-                      success: "Case claimed.",
-                    })
-                  }
-                >
-                  {busy && action.variables?.name === "claim"
-                    ? "Claiming…"
-                    : "Claim case"}
-                </button>
-              )}
-              {c.status === "IN_REVIEW" && (
-                <>
+          {(canClaim ||
+            (perms?.write && c.status === "IN_REVIEW") ||
+            perms?.reopen) && (
+            <section className="panel">
+              <div className="panel-heading">
+                <h2>Case actions</h2>
+              </div>
+              <div className="panel-inset case-actions">
+                {canClaim && (
                   <button
-                    className="button"
+                    className="button button-primary"
                     disabled={busy}
                     type="button"
                     onClick={() =>
                       action.mutate({
-                        name: "release",
-                        run: () => api.release(id, c.version),
-                        success: "Case returned to the queue.",
+                        name: "claim",
+                        run: () => api.claim(id, c.version),
+                        success: "Case claimed.",
                       })
                     }
                   >
-                    {busy && action.variables?.name === "release"
-                      ? "Returning…"
-                      : "Return to queue"}
+                    {busy && action.variables?.name === "claim"
+                      ? "Claiming…"
+                      : "Claim case"}
                   </button>
+                )}
+                {perms?.write && c.status === "IN_REVIEW" && (
+                  <>
+                    <button
+                      className="button"
+                      disabled={busy}
+                      type="button"
+                      onClick={() =>
+                        action.mutate({
+                          name: "release",
+                          run: () => api.release(id, c.version),
+                          success: "Case returned to the queue.",
+                        })
+                      }
+                    >
+                      {busy && action.variables?.name === "release"
+                        ? "Returning…"
+                        : "Return to queue"}
+                    </button>
+                    <button
+                      className="button"
+                      disabled={busy}
+                      type="button"
+                      onClick={() =>
+                        action.mutate({
+                          name: "escalate",
+                          run: () =>
+                            api.escalate(id, c.version, "ANALYST_ESCALATION"),
+                          success: "Case escalated.",
+                        })
+                      }
+                    >
+                      {busy && action.variables?.name === "escalate"
+                        ? "Escalating…"
+                        : "Escalate case"}
+                    </button>
+                  </>
+                )}
+                {perms?.reopen && (
                   <button
                     className="button"
                     disabled={busy}
                     type="button"
                     onClick={() =>
                       action.mutate({
-                        name: "escalate",
+                        name: "reopen",
                         run: () =>
-                          api.escalate(id, c.version, "ANALYST_ESCALATION"),
-                        success: "Case escalated.",
+                          api.reopen(id, c.version, "REOPENED_BY_LEAD"),
+                        success: "Case reopened.",
                       })
                     }
                   >
-                    {busy && action.variables?.name === "escalate"
-                      ? "Escalating…"
-                      : "Escalate case"}
+                    {busy && action.variables?.name === "reopen"
+                      ? "Reopening…"
+                      : "Reopen case"}
                   </button>
-                </>
-              )}
-              {c.status === "RESOLVED" && (
-                <button
-                  className="button"
-                  disabled={busy}
-                  type="button"
-                  onClick={() =>
-                    action.mutate({
-                      name: "reopen",
-                      run: () => api.reopen(id, c.version, "REOPENED_BY_LEAD"),
-                      success: "Case reopened.",
-                    })
-                  }
-                >
-                  {busy && action.variables?.name === "reopen"
-                    ? "Reopening…"
-                    : "Reopen case"}
-                </button>
-              )}
-            </div>
-          </section>
+                )}
+              </div>
+            </section>
+          )}
 
           <section className="panel">
             <div className="panel-heading">

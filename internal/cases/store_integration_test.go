@@ -123,6 +123,9 @@ func TestStoreLifecycleFourEyesAndLabels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, total, err := store.List(ctx, Filter{Statuses: []Status{StatusResolved}, PendingOnly: true}); err != nil || total != 1 {
+		t.Fatalf("pending queue: total=%d err=%v", total, err)
+	}
 	if !pending.PendingApproval || pending.ResolvedAt != nil {
 		t.Fatalf("resolution should be pending: %+v", pending)
 	}
@@ -136,6 +139,9 @@ func TestStoreLifecycleFourEyesAndLabels(t *testing.T) {
 	approved, err := store.Approve(ctx, created.ID, "lead-1", "lead", pending.Version)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, total, err := store.List(ctx, Filter{Statuses: []Status{StatusResolved}, PendingOnly: true}); err != nil || total != 0 {
+		t.Fatalf("pending queue: total=%d err=%v", total, err)
 	}
 	if approved.PendingApproval || approved.ResolvedAt == nil {
 		t.Fatalf("approved case = %+v", approved)
@@ -405,4 +411,37 @@ func eventTypes(events []CaseEvent) []string {
 		out[i] = e.Type
 	}
 	return out
+}
+
+func TestRejectPendingResolution(t *testing.T) {
+	if testing.Short() {
+		t.Skip("integration test")
+	}
+	store := newTestStore(t)
+	ctx := context.Background()
+	c, err := store.Create(ctx, CreateInput{Source: SourceDecision, DecisionClass: "BLOCK", PrimaryDecision: "dec-reject", AccountID: "ACC-reject", RiskScore: 80, AmountTotal: 6000000, Actor: "case-worker", ActorRole: "service", Now: time.Now().UTC()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = store.Claim(ctx, c.ID, "analyst", "analyst", c.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c, err = store.Resolve(ctx, c.ID, Resolution{Outcome: OutcomeLegit, ReasonCode: "false positive", Confidence: "HIGH"}, "analyst", "analyst", c.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.RejectApproval(ctx, c.ID, "lead", "lead", " ", c.Version); err != ErrReasonRequired {
+		t.Fatalf("empty reason: %v", err)
+	}
+	if _, err = store.RejectApproval(ctx, c.ID, "lead", "lead", "Check evidence", c.Version-1); err != ErrVersionConflict {
+		t.Fatalf("stale rejection: %v", err)
+	}
+	reviewed, err := store.RejectApproval(ctx, c.ID, "lead", "lead", "Check evidence", c.Version)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if reviewed.PendingApproval || reviewed.Status != StatusInReview || reviewed.Outcome != nil || countLabels(t, ctx, store, "dec-reject") != 0 {
+		t.Fatalf("rejected case: %+v", reviewed)
+	}
 }

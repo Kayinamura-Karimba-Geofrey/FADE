@@ -9,7 +9,19 @@ export function useCaseEvents() {
     const source = new EventSource("/api/proxy/v1/events/stream", {
       withCredentials: true,
     });
-    const invalidate = () => {
+    const invalidate = (event?: MessageEvent) => {
+      let id: number | undefined;
+      if (event) {
+        try {
+          const data = JSON.parse(event.data);
+          if (Number.isSafeInteger(data.id)) id = data.id;
+        } catch {
+          // Refresh all open details if the event cannot be scoped.
+        }
+      }
+      void queryClient.invalidateQueries({
+        queryKey: id ? ["case", id] : ["case"],
+      });
       void queryClient.invalidateQueries({ queryKey: ["cases"] });
       void queryClient.invalidateQueries({ queryKey: ["case-metrics"] });
     };

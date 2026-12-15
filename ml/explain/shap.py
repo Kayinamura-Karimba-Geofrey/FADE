@@ -1,3 +1,4 @@
+
 """SHAP computation and additivity checks.
 
 The scorer returns raw top contributions (feature, value, shap, direction) and

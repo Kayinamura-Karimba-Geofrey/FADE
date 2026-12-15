@@ -21,7 +21,7 @@ Median of the recorded runs per scenario (see each evidence file for the full 3-
 
 | metric | measured | target |
 | --- | --- | --- |
-| Recall @ ≤1% FPR (combined) | 70.5% (95% CI 64.0%–76.3%) | ≥ 85% |
+| Recall @ ≤1% FPR (combined) | n/a (no valid 1% FPR result) | ≥ 85% |
 | FPR (combined) | 1.34% | ≤ 1% |
 | Recall lift over rules-only | +1.0 points | ≥ +10 |
 | Cold-start recall (accounts < 7 d) | n/a (not identified in partial window) | reported |

@@ -210,7 +210,14 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 		defer isolation.Release(context.WithoutCancel(ctx), e.Redis, prefix, false)
 	}
 
-	fs := features.NewStoreWithNamespace(e.Redis, e.FeatureCfg, e.LateTol, e.DedupeTTL, features.Hooks{}, prefix)
+	// A failed pipeline can have applied some commands. Re-sending it would
+	// turn those events into apparent input duplicates and corrupt the report.
+	redisOpts := *e.Redis.Options()
+	redisOpts.MaxRetries = -1
+	redisOpts.ContextTimeoutEnabled = true
+	featureRedis := redis.NewClient(&redisOpts)
+	defer featureRedis.Close()
+	fs := features.NewStoreWithNamespace(featureRedis, e.FeatureCfg, e.LateTol, e.DedupeTTL, features.Hooks{}, prefix)
 	runners, err := e.buildRunners(ctx, opts, fs)
 	if err != nil {
 		return nil, err
@@ -387,8 +394,36 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 		return nil
 	}
 
-	// The engine processes features in global arrival order; config evaluation
-	// happens in the batch flush, so worker count cannot reorder state.
+	// Keep feature updates in global arrival order with a bounded Redis pipeline.
+	// Config evaluation still flushes at the same count of accepted events.
+	featureBatch := make([]*events.Event, 0, 64)
+	flushFeatures := func() error {
+		results, err := fs.ComputeBatch(ctx, featureBatch)
+		if err != nil {
+			return err
+		}
+		for i, result := range results {
+			switch result.Status {
+			case features.StatusDuplicate:
+				accs["baseline"].SkippedDup++
+			case features.StatusLate:
+				accs["baseline"].SkippedLate++
+			case features.StatusOK:
+				buffer = append(buffer, &pending{ev: featureBatch[i], vector: result.Vector})
+				if len(buffer) == batchSize {
+					if err := flush(); err != nil {
+						return err
+					}
+				}
+			default:
+				accs["baseline"].SkippedInvalid++
+			}
+		}
+		clear(featureBatch)
+		featureBatch = featureBatch[:0]
+		return nil
+	}
+
 	var lastProgress time.Time
 	err = ds.Stream(ctx, func(ev *events.Event) error {
 		if !ds.InScope(ev, dataset.Options{From: opts.From, To: opts.To, SamplePct: opts.SamplePct, Scenario: opts.Scenario}) {
@@ -401,28 +436,12 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 			}
 		}
 		processed++
-		vector, status, ferr := fs.Compute(ctx, ev)
-		if ferr != nil {
-			return ferr
-		}
-		switch status {
-		case features.StatusDuplicate:
-			accs["baseline"].SkippedDup++
-			return nil
-		case features.StatusLate:
-			accs["baseline"].SkippedLate++
-			return nil
-		case features.StatusOK:
-		default:
-			accs["baseline"].SkippedInvalid++
+		featureBatch = append(featureBatch, ev)
+		if len(featureBatch) < cap(featureBatch) {
 			return nil
 		}
-		// Evaluate now so outcomes are available for deltas; ML is applied in
-		// the flush pass, where all configs see the same scored vector.
-		p := &pending{ev: ev, vector: vector}
-		buffer = append(buffer, p)
-		if len(buffer) >= batchSize {
-			return flush()
+		if err := flushFeatures(); err != nil {
+			return err
 		}
 		if e.Progress != nil && e.now().Sub(lastProgress) > 2*time.Second {
 			lastProgress = e.now()
@@ -433,6 +452,9 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 		return nil
 	})
 	if err != nil {
+		return nil, err
+	}
+	if err := flushFeatures(); err != nil {
 		return nil, err
 	}
 	if err := flush(); err != nil {

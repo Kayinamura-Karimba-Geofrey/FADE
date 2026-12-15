@@ -156,6 +156,56 @@ func (s *Store) Compute(ctx context.Context, ev *events.Event) (FeatureVector, S
 	if err != nil {
 		return FeatureVector{}, "", fmt.Errorf("feature script: %w", err)
 	}
+	return s.decode(ev, res)
+}
+
+// Computed is the feature result for one event in a replay batch.
+type Computed struct {
+	Vector FeatureVector
+	Status Status
+}
+
+// ComputeBatch pipelines state transitions in arrival order. Each event still
+// runs the same atomic update as Compute. If any command fails, the caller must
+// abandon the replay namespace because other events in the batch may have run.
+func (s *Store) ComputeBatch(ctx context.Context, batch []*events.Event) ([]Computed, error) {
+	if len(batch) == 0 {
+		return nil, nil
+	}
+	ctx, cancel := ensureDeadline(ctx)
+	defer cancel()
+
+	start := time.Now()
+	commands := make([]*redis.Cmd, len(batch))
+	_, err := s.redis.Pipelined(ctx, func(pipe redis.Pipeliner) error {
+		// Load the script on the same connection before the first EVALSHA.
+		commands[0] = s.script.Eval(ctx, pipe, nil, s.scriptInput(batch[0]))
+		for i := 1; i < len(batch); i++ {
+			commands[i] = s.script.EvalSha(ctx, pipe, nil, s.scriptInput(batch[i]))
+		}
+		return nil
+	})
+	s.hooks.redis(time.Since(start))
+	if err != nil {
+		return nil, fmt.Errorf("feature batch: %w", err)
+	}
+
+	results := make([]Computed, len(batch))
+	for i, command := range commands {
+		res, err := command.Text()
+		if err != nil {
+			return nil, fmt.Errorf("event %s feature reply: %w", batch[i].EventID, err)
+		}
+		vector, status, err := s.decode(batch[i], res)
+		if err != nil {
+			return nil, fmt.Errorf("event %s: %w", batch[i].EventID, err)
+		}
+		results[i] = Computed{Vector: vector, Status: status}
+	}
+	return results, nil
+}
+
+func (s *Store) decode(ev *events.Event, res string) (FeatureVector, Status, error) {
 	raw, status, err := decodeRawJSON([]byte(res))
 	if err != nil {
 		return FeatureVector{}, "", err

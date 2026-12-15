@@ -10,6 +10,7 @@ Usage:
   python3 scripts/readme_tables.py            # rewrite README.md
   python3 scripts/readme_tables.py --check    # exit 1 if README differs
 """
+
 from __future__ import annotations
 
 import argparse
@@ -64,6 +65,7 @@ def latency_table() -> list[str]:
         runs = data.get("runs", [])
         if not runs:
             continue
+
         def med(key: str, runs=runs) -> str:
             values = [r["k6"].get(key) for r in runs if r["k6"].get(key) is not None]
             if not values:
@@ -71,14 +73,19 @@ def latency_table() -> list[str]:
             values.sort()
             middle = values[len(values) // 2]
             return f"{middle:.2f}"
+
         errors = [r["k6"]["error_rate"] for r in runs]
         rps = [r["k6"]["throughput_rps"] for r in runs]
         rows.append(
             "| {s} | {rps:.0f} | {p50} | {p95} | {p99} | {p999} | {err:.4%} | [{src}]({src}) |".format(
                 s=scenario.upper(),
                 rps=sum(rps) / len(rps),
-                p50=med("p50_ms"), p95=med("p95_ms"), p99=med("p99_ms"), p999=med("p999_ms"),
-                err=sum(errors) / len(errors), src=source,
+                p50=med("p50_ms"),
+                p95=med("p95_ms"),
+                p99=med("p99_ms"),
+                p999=med("p999_ms"),
+                err=sum(errors) / len(errors),
+                src=source,
             )
         )
     if not rows:
@@ -102,11 +109,14 @@ def detection_table() -> list[str]:
     cold_text = f"{cold:.1%}" if cold is not None else "n/a (not identified in partial window)"
     rfpr = best.get("recall_at_fpr", {})
     ci = rfpr.get("ci95", [0, 0])
+    achieved_fpr = rfpr.get("fpr")
+    recall_at_budget = "n/a (no valid 1% FPR result)"
+    if achieved_fpr is not None and achieved_fpr <= 0.01 and data.get("fpr_budget") == 0.01:
+        recall_at_budget = f"{rfpr['point']:.1%} (95% CI {ci[0]:.1%}–{ci[1]:.1%})"
     lines = [
         "| metric | measured | target |",
         "| --- | --- | --- |",
-        f"| Recall @ ≤1% FPR (combined) | {rfpr.get('point', 0):.1%} "
-        f"(95% CI {ci[0]:.1%}–{ci[1]:.1%}) | ≥ 85% |",
+        f"| Recall @ ≤1% FPR (combined) | {recall_at_budget} | ≥ 85% |",
         f"| FPR (combined) | {best.get('fpr', {}).get('point', 0):.2%} | ≤ 1% |",
         f"| Recall lift over rules-only | {data.get('lift_over_rules_only', {}).get('recall_points', 0):+.1f} points | ≥ +10 |",
         f"| Cold-start recall (accounts < 7 d) | {cold_text} | reported |",
@@ -135,11 +145,20 @@ def chaos_table() -> list[str]:
     if not data:
         return ["_No chaos run committed yet._"]
     names = {
-        "C1": "Redis outage", "C2": "Redis stall", "C3": "Redis restart",
-        "C4": "ML scorer down", "C5": "Postgres down", "C6": "Kafka down",
-        "C7": "Kafka partition loss", "C8": "network partition", "C9": "disk full",
-        "C10": "bad rules push", "C11": "clock skew", "C12": "pod restart",
-        "C13": "volume loss", "C14": "connection flood",
+        "C1": "Redis outage",
+        "C2": "Redis stall",
+        "C3": "Redis restart",
+        "C4": "ML scorer down",
+        "C5": "Postgres down",
+        "C6": "Kafka down",
+        "C7": "Kafka partition loss",
+        "C8": "network partition",
+        "C9": "disk full",
+        "C10": "bad rules push",
+        "C11": "clock skew",
+        "C12": "pod restart",
+        "C13": "volume loss",
+        "C14": "connection flood",
     }
     rows = ["| id | scenario | result | measured |", "| --- | --- | --- | --- |"]
     for item in data.get("scenarios", []):

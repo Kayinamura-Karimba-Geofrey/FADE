@@ -67,15 +67,17 @@ CPU-bound in feature computation at ~15 events/s on this host, so a 5% account
 sample would have taken over five hours. A one-day window (68,800 events, 207
 fraud events) was analysed instead.
 
-| config | recall | 95% CI | FPR | precision | recall @ ≤1% FPR |
+| config | recall | 95% CI | FPR | precision | recall at historical cutoff (FPR about 1.29%) |
 | --- | --- | --- | --- | --- | --- |
 | rules-only | 87.9% | 82.8–91.7% | 1.34% | 16.5% | 70.0% |
 | combined | 88.9% | 83.9–92.5% | 1.34% | 16.7% | 70.5% |
 | ML-only | 90.3% | 85.5–93.7% | 1.34% | 16.9% | 72.9% |
 
-Targets: recall at ≤1% FPR ≥ 85%, lift ≥ +10 points, FPR ≤ 1%. All three miss
-in this window; the confidence intervals are wide because only 207 fraud events
-were scored. Per-scenario recall:
+Targets: recall at ≤1% FPR ≥ 85%, lift ≥ +10 points, FPR ≤ 1%. Lift and
+operating-point FPR missed in this window. The archived cutoff exceeded 1% FPR
+after including tied scores. Corrected constrained recall requires scoring again.
+The confidence intervals are wide because only 207 fraud events were scored.
+Per-scenario recall:
 
 | scenario | fraud events | combined recall (95% CI) |
 | --- | --- | --- |

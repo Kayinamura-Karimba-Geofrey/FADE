@@ -221,6 +221,30 @@ func TestCycleLengths(t *testing.T) {
 	}
 }
 
+func TestComputeBatchMatchesSequential(t *testing.T) {
+	serial, client := testStore(t, time.Minute)
+	batched := NewStoreWithNamespace(client, testConfig, time.Minute, 24*time.Hour, Hooks{}, "batch-test:")
+	ctx := context.Background()
+	base := time.Date(2026, 1, 3, 10, 0, 0, 0, time.UTC)
+	first := ev("first", base, "acct_000020", "acct_000021", events.P2PSend, 100)
+	reverse := ev("reverse", base.Add(time.Second), "acct_000021", "acct_000020", events.P2PSend, 100)
+	late := ev("late", base.Add(-2*time.Minute), "acct_000020", "acct_000021", events.P2PSend, 100)
+	batch := []*events.Event{first, reverse, first, late}
+	results, err := batched.ComputeBatch(ctx, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, event := range batch {
+		vector, status, err := serial.Compute(ctx, event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, want := results[i], (Computed{Vector: vector, Status: status}); got != want {
+			t.Fatalf("event %s: got %+v, want %+v", event.EventID, got, want)
+		}
+	}
+}
+
 func TestAgentAndDailyStats(t *testing.T) {
 	store, _ := testStore(t, time.Minute)
 	base := time.Date(2026, 1, 4, 10, 0, 0, 0, time.UTC)

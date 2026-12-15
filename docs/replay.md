@@ -54,7 +54,8 @@ fails validation cannot be replayed; the error is reported verbatim.
 ### A. `full`
 
 Recompute features from raw events through the Phase 2 feature path into an
-isolated Redis namespace, then evaluate every config. Features are
+isolated Redis namespace. Updates are pipelined in bounded batches in arrival
+order, then every config evaluates the resulting vectors. Features are
 config-independent: each event's features are computed **once** and shared by
 all configs in the job. The ML score for a given model version is also computed
 once per event and shared by every config that pins that version.

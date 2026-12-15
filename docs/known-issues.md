@@ -6,8 +6,9 @@
    Redis round-trips per P2P/bank-transfer event; at this rate they queue.
    Measured ceiling and next steps are in `docs/benchmarks.md`.
 2. **Detection targets missed in the measured window.** The partial one-day
-   replay gives 88.9% recall at 1.34% FPR and 70.5% recall at ≤1% FPR. Targets
-   are ≥85% at ≤1% FPR, ≤1% FPR and ≥+10 points lift; all three miss. The full
+   replay gives 88.9% recall at 1.34% FPR. The previously reported 70.5% recall
+   had 1.29% FPR because scores tied at the cutoff were counted as alerts. The
+   constrained recall needs a rerun with corrected threshold selection. The full
    90-day replay was not run because it is CPU-bound at ~15 events/s on this
    host.
 3. **C8, C9, C11 not run.** Network partition, disk-full and clock-skew tests

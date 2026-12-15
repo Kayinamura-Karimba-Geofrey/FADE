@@ -16,6 +16,7 @@ A replay window that ends early (crash, timeout) is analysed as-is; the output
 records the observed event count and window so the number is never mistaken for
 a full-dataset result.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -45,17 +46,23 @@ def point(n: int, d: int) -> dict:
 
 def recall_at_fpr(legit_risk, fraud_risk, budget: float = 0.01) -> dict:
     """Highest recall whose empirical FPR is <= budget, using risk as score."""
-    if not fraud_risk:
-        return {"point": 0.0, "ci95": [0.0, 0.0], "threshold": None, "fpr": 0.0, "n": 0, "d": 0}
+    if not fraud_risk or not legit_risk:
+        return {
+            "point": 0.0,
+            "ci95": [0.0, 0.0],
+            "threshold": None,
+            "fpr": None,
+            "n": 0,
+            "d": len(fraud_risk),
+        }
     ordered = sorted(legit_risk)
     # Allow at most floor(budget * |legit|) false positives.
     allowed = int(len(ordered) * budget)
-    threshold = None
-    if allowed < len(ordered):
-        # Risk >= threshold is an alert; pick the threshold that flags <= allowed.
-        threshold = ordered[-allowed - 1] if allowed + 1 <= len(ordered) else 0
-        if allowed == 0:
-            threshold = ordered[-1] + 1
+    # Risk scores are integers and alerts include ties. Exclude the first
+    # unaffordable score and all examples tied at that score.
+    threshold = (
+        ordered[-allowed - 1] + 1 if allowed < len(ordered) else min(ordered[0], min(fraud_risk))
+    )
     hits = sum(1 for r in fraud_risk if r >= threshold)
     flagged = sum(1 for r in legit_risk if r >= threshold)
     return {
@@ -81,16 +88,50 @@ def mcnemar(baseline_alert: dict, combined_alert: dict) -> dict:
     return {"baseline_only": b10, "combined_only": b01, "p_value": p}
 
 
+def utc_milliseconds(value: str) -> int:
+    try:
+        stamp = datetime.fromisoformat(value)
+        if stamp.tzinfo is None:
+            raise ValueError
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected an ISO 8601 timestamp with a timezone") from exc
+    return int(stamp.timestamp() * 1000)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--decisions", required=True)
     ap.add_argument("--dataset", default="data/eval")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fpr-budget", type=float, default=0.01)
+    ap.add_argument(
+        "--from", dest="start", type=utc_milliseconds, help="inclusive score window start"
+    )
+    ap.add_argument("--to", dest="end", type=utc_milliseconds, help="exclusive score window end")
     args = ap.parse_args()
+    if not 0 <= args.fpr_budget <= 1:
+        ap.error("--fpr-budget must be between 0 and 1")
 
-    table = pq.read_table(args.decisions).to_pandas()
-    required = {"config_label", "event_id", "label", "scenario", "segment", "decision", "risk", "event_time_ms"}
+    if args.start is not None and args.end is not None and args.start >= args.end:
+        ap.error("--from must be earlier than --to")
+    filters = []
+    if args.start is not None:
+        filters.append(("event_time_ms", ">=", args.start))
+    if args.end is not None:
+        filters.append(("event_time_ms", "<", args.end))
+    table = pq.read_table(args.decisions, filters=filters or None).to_pandas()
+    if table.empty:
+        ap.error("no scored events in the requested window")
+    required = {
+        "config_label",
+        "event_id",
+        "label",
+        "scenario",
+        "segment",
+        "decision",
+        "risk",
+        "event_time_ms",
+    }
     missing = required - set(table.columns)
     if missing:
         raise SystemExit(f"decisions file missing columns: {sorted(missing)}")
@@ -161,19 +202,23 @@ def main() -> int:
     span_start = int(table.event_time_ms.min())
     span_end = int(table.event_time_ms.max())
     manifest = Path(args.dataset) / "manifest.json"
-    decisions_hash = hashlib.sha256(Path(args.decisions).read_bytes()).hexdigest()
+    with Path(args.decisions).open("rb") as decisions_file:
+        decisions_hash = hashlib.file_digest(decisions_file, "sha256").hexdigest()
     payload = {
         "generated_at": datetime.now(UTC).isoformat(),
         "dataset": {
             "name": str(Path(args.dataset)),
-            "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest() if manifest.exists() else None,
+            "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest()
+            if manifest.exists()
+            else None,
             "events_in_window": int(len(table) // max(1, table.config_label.nunique())),
-            "fraud_events_in_window": len(table[(table.config_label == "combined") & (table.label == "FRAUD")]),
+            "fraud_events_in_window": len(
+                table[(table.config_label == "combined") & (table.label == "FRAUD")]
+            ),
             "window_start_ms": span_start,
             "window_end_ms": span_end,
             "window_days": round((span_end - span_start) / 86_400_000, 3),
-            "sampled": False,
-            "note": "Partial replay window: the run was stopped before the full 90-day dataset was replayed.",
+            "note": "Coverage reflects scored events in the supplied replay artifact.",
         },
         "operating_point": "decision != ALLOW (STEP_UP, HOLD or BLOCK)",
         "decisions_sha256": decisions_hash,
@@ -200,7 +245,7 @@ def main() -> int:
     out.write_text(json.dumps(payload, indent=2) + "\n")
 
     md = [
-        "# Detection quality (partial replay window)",
+        "# Detection quality",
         "",
         f"Generated {payload['generated_at']} from `{args.decisions}`.",
         "",
@@ -208,15 +253,19 @@ def main() -> int:
         f"{payload['dataset']['events_in_window']:,} events, "
         f"{payload['dataset']['fraud_events_in_window']} fraud events.",
         "",
-        "| config | events | recall | 95% CI | FPR | precision | recall @ ≤1% FPR |",
+        f"| config | events | recall | 95% CI | FPR | precision | recall @ ≤{args.fpr_budget:.1%} FPR |",
         "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for name, c in configs.items():
+        bounded = c["recall_at_fpr"]
+        constrained_recall = (
+            f"{bounded['point']:.1%}" if bounded["threshold"] is not None else "n/a"
+        )
         md.append(
             f"| {name} | {c['events']:,} | {c['recall']['point']:.1%} | "
             f"{c['recall']['ci95'][0]:.1%}–{c['recall']['ci95'][1]:.1%} | "
             f"{c['fpr']['point']:.2%} | {c['precision']['point']:.1%} | "
-            f"{c['recall_at_fpr']['point']:.1%} |"
+            f"{constrained_recall} |"
         )
     md += ["", "## Per-scenario recall", ""]
     scenarios = sorted({s for c in configs.values() for s in c["per_scenario"]})
@@ -241,9 +290,7 @@ def main() -> int:
         "",
         f"Worst-segment FPR ratio: **{payload['fairness']['max_fpr_ratio']:.2f}×**.",
         "",
-        "_Caveat: this is a partial window (the replay was stopped before the full 90 days). "
-        "Confidence intervals are correspondingly wide; treat the numbers as evidence of the "
-        "measurement pipeline, not as the final release recall._",
+        "_Metrics cover the events scored in the supplied replay artifact._",
     ]
     Path(out.with_suffix(".md")).write_text("\n".join(md) + "\n")
     print("\n".join(md))

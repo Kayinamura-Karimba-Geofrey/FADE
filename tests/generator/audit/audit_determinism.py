@@ -120,7 +120,9 @@ def _token_hits(path: Path) -> list[str]:
         if tok.type == tokenize.NAME:
             if name == "time" and nxt == "." and i + 2 < len(significant):
                 if significant[i + 2].string in ("time", "monotonic", "perf_counter"):
-                    hits.append(f"{path.relative_to(REPO_ROOT)}:{tok.start[0]}: {name}.{significant[i+2].string}")
+                    hits.append(
+                        f"{path.relative_to(REPO_ROOT)}:{tok.start[0]}: {name}.{significant[i+2].string}"
+                    )
             if name == "datetime" and nxt == "." and i + 2 < len(significant):
                 if significant[i + 2].string in ("now", "utcnow", "today"):
                     hits.append(f"{path.relative_to(REPO_ROOT)}:{tok.start[0]}: datetime.now")
@@ -144,7 +146,11 @@ def _set_ordering_hits() -> list[str]:
     """
     allow = {
         "generator/fraud/scenarios.py": {"sorted(set(self.take(k)))", "sorted(set("},
-        "generator/population/graph.py": {"sorted(set(peers))", "sorted(set(merchants))", "sorted(set(attached))"},
+        "generator/population/graph.py": {
+            "sorted(set(peers))",
+            "sorted(set(merchants))",
+            "sorted(set(attached))",
+        },
         "generator/config.py": {"sorted(unknown)"},
     }
     hits: list[str] = []
@@ -184,7 +190,9 @@ def audit(path: Path) -> Report:
         report.check(
             "different seed -> events differ",
             c["events.jsonl.zst"] != a["events.jsonl.zst"],
-            "events.jsonl.zst differs" if c["events.jsonl.zst"] != a["events.jsonl.zst"] else "IDENTICAL",
+            "events.jsonl.zst differs"
+            if c["events.jsonl.zst"] != a["events.jsonl.zst"]
+            else "IDENTICAL",
             "events.jsonl.zst differs",
         )
 

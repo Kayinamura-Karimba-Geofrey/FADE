@@ -86,9 +86,7 @@ def _check_structuring(run: pd.DataFrame, config: dict) -> str | None:
     total = float(transfers["amount"].sum()) / limit
     if not 3.0 <= total <= 20.0:
         return f"{total:.1f}x limit"
-    if float(funding.iloc[0]["amount"]) < float(
-        (transfers["amount"] + transfers["fee"]).sum()
-    ):
+    if float(funding.iloc[0]["amount"]) < float((transfers["amount"] + transfers["fee"]).sum()):
         return "funding below transfer costs"
     return None
 
@@ -252,8 +250,9 @@ def audit(path: Path) -> Report:
         validate="many_to_one",
     ).drop_duplicates("event_id")
     events = events.merge(
-        accounts[["account_id", "kyc_tier", "home_cell", "sim_serial_hash", "devices", "is_agent"]]
-        .rename(
+        accounts[
+            ["account_id", "kyc_tier", "home_cell", "sim_serial_hash", "devices", "is_agent"]
+        ].rename(
             columns={
                 "account_id": "sender.account_id",
                 "kyc_tier": "acct_kyc_tier",
@@ -269,9 +268,7 @@ def audit(path: Path) -> Report:
     events["event_time"] = pd.to_datetime(events["event_time"], utc=True)
     events["local"] = events["event_time"] + LOCAL_OFFSET
     events["event_time"] = events["local"]
-    fraud = events[
-        events["scenario"].notna() & (events["scenario"] != "LABEL_NOISE")
-    ].copy()
+    fraud = events[events["scenario"].notna() & (events["scenario"] != "LABEL_NOISE")].copy()
 
     present = sorted(fraud["scenario"].unique())
     expected = sorted(manifest["fraud"]["alloc"])

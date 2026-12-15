@@ -10,6 +10,7 @@ Usage:
   python3 scripts/plot_png.py --csv timeline.csv --out timeline.png \
       --title "C1 Redis kill" --y-label "p99 ms"
 """
+
 from __future__ import annotations
 
 import argparse
@@ -81,7 +82,7 @@ class Canvas:
     def set(self, x: int, y: int, color: tuple[int, int, int]) -> None:
         if 0 <= x < self.w and 0 <= y < self.h:
             i = (y * self.w + x) * 3
-            self.px[i:i + 3] = bytes(color)
+            self.px[i : i + 3] = bytes(color)
 
     def hline(self, x0: int, x1: int, y: int, color=FG) -> None:
         for x in range(min(x0, x1), max(x0, x1) + 1):
@@ -123,16 +124,25 @@ class Canvas:
         raw = bytearray()
         for y in range(self.h):
             raw.append(0)
-            raw.extend(self.px[y * self.w * 3:(y + 1) * self.w * 3])
+            raw.extend(self.px[y * self.w * 3 : (y + 1) * self.w * 3])
 
         def chunk(tag: bytes, data: bytes) -> bytes:
-            return (len(data).to_bytes(4, "big") + tag + data +
-                    zlib.crc32(tag + data).to_bytes(4, "big"))
+            return (
+                len(data).to_bytes(4, "big")
+                + tag
+                + data
+                + zlib.crc32(tag + data).to_bytes(4, "big")
+            )
 
-        png = (b"\x89PNG\r\n\x1a\n" +
-               chunk(b"IHDR", self.w.to_bytes(4, "big") + self.h.to_bytes(4, "big") + bytes([8, 2, 0, 0, 0])) +
-               chunk(b"IDAT", zlib.compress(bytes(raw), 9)) +
-               chunk(b"IEND", b""))
+        png = (
+            b"\x89PNG\r\n\x1a\n"
+            + chunk(
+                b"IHDR",
+                self.w.to_bytes(4, "big") + self.h.to_bytes(4, "big") + bytes([8, 2, 0, 0, 0]),
+            )
+            + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+            + chunk(b"IEND", b"")
+        )
         path.write_bytes(png)
 
 
@@ -146,7 +156,9 @@ def read_csv(path: Path) -> tuple[list[str], list[list[float]]]:
     return header, rows
 
 
-def render(csv_path: Path, out_path: Path, title: str, y_label: str, series: list[str] | None = None) -> None:
+def render(
+    csv_path: Path, out_path: Path, title: str, y_label: str, series: list[str] | None = None
+) -> None:
     header, rows = read_csv(csv_path)
     if series is None:
         series = [h for h in header[1:]]

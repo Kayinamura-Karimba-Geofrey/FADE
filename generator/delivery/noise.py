@@ -57,8 +57,11 @@ class ArrivalBuffer:
         self._block_start = 0
         # Random phase per category keeps the cumulative rounding from
         # locking every block to the same offset.
-        self._phase = {"duplicate": float(rng.random()), "delay": float(rng.random()),
-                       "late": float(rng.random())}
+        self._phase = {
+            "duplicate": float(rng.random()),
+            "delay": float(rng.random()),
+            "late": float(rng.random()),
+        }
 
     def _refill(self) -> None:
         """Queue one block of category labels with exact cumulative counts."""
@@ -107,10 +110,14 @@ class ArrivalBuffer:
             return
         if category == "delay":
             self.n_delay += 1
-            arrival += int(self.rng.integers(noise.delay_range_s[0], noise.delay_range_s[1] + 1)) * _MS
+            arrival += (
+                int(self.rng.integers(noise.delay_range_s[0], noise.delay_range_s[1] + 1)) * _MS
+            )
         elif category == "late":
             self.n_late += 1
-            arrival += int(self.rng.integers(noise.late_range_s[0], noise.late_range_s[1] + 1)) * _MS
+            arrival += (
+                int(self.rng.integers(noise.late_range_s[0], noise.late_range_s[1] + 1)) * _MS
+            )
         else:
             self.n_normal += 1
         self._push(arrival, event, label, False)

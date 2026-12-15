@@ -115,8 +115,8 @@ def audit(path: Path) -> Report:
     rss_gb = float(result["rss_kb"]) / (1024.0 * 1024.0)
     target_events = bench_events
     if not full and bench_events:
-        target_events = bench_events * (base.accounts / bench_cfg.accounts) * (
-            base.days / bench_cfg.days
+        target_events = (
+            bench_events * (base.accounts / bench_cfg.accounts) * (base.days / bench_cfg.days)
         )
         projected = 1.0 + max(seconds - 1.0, 0.1) * (target_events / bench_events)
     else:

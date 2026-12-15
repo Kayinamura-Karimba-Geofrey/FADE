@@ -12,6 +12,7 @@ Usage:
   python3 scripts/bench_run.py --scenario S1 --script bench/k6/s1-steady.js \
       --rate 1000 --duration 10m --runs 3
 """
+
 from __future__ import annotations
 
 import argparse
@@ -46,7 +47,9 @@ TARGETS = {
 
 def sh(cmd: list[str], timeout: int = 120) -> str:
     try:
-        return subprocess.check_output(cmd, stderr=subprocess.STDOUT, text=True, timeout=timeout).strip()
+        return subprocess.check_output(
+            cmd, stderr=subprocess.STDOUT, text=True, timeout=timeout
+        ).strip()
     except Exception as exc:  # noqa: BLE001
         return f"<error: {exc}>"
 
@@ -137,7 +140,9 @@ def scrape_metrics(url: str) -> dict[str, float]:
     return out
 
 
-def histogram_quantiles(before: dict, after: dict, metric: str, labels: dict[str, str] | None = None) -> dict:
+def histogram_quantiles(
+    before: dict, after: dict, metric: str, labels: dict[str, str] | None = None
+) -> dict:
     """Quantiles from the delta of a cumulative Prometheus histogram."""
     labels = labels or {}
     label_part = ",".join(f'{k}="{v}"' for k, v in labels.items())
@@ -198,7 +203,9 @@ def mint_token() -> str:
                 if line.startswith("JWT_SECRET="):
                     env["JWT_SECRET"] = line.split("=", 1)[1]
                     break
-    raw = subprocess.check_output(["go", "run", "./cmd/dev-token"], cwd=ROOT, env=env, text=True).strip()
+    raw = subprocess.check_output(
+        ["go", "run", "./cmd/dev-token"], cwd=ROOT, env=env, text=True
+    ).strip()
     return raw
 
 
@@ -228,15 +235,20 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     token = mint_token()
     env = dict(os.environ)
-    env.update({"BASE_URL": args.base_url, "TOKEN": token, "RATE": args.rate, "DURATION": args.duration})
+    env.update(
+        {"BASE_URL": args.base_url, "TOKEN": token, "RATE": args.rate, "DURATION": args.duration}
+    )
 
     runs = []
     for i in range(1, args.runs + 1):
         summary = out_dir / f"{args.scenario.lower()}-run{i}.k6.json"
         cmd = [
-            "k6", "run",
-            "--summary-trend-stats", "avg,min,med,max,p(90),p(95),p(99),p(99.9)",
-            "--summary-export", str(summary),
+            "k6",
+            "run",
+            "--summary-trend-stats",
+            "avg,min,med,max,p(90),p(95),p(99),p(99.9)",
+            "--summary-export",
+            str(summary),
             str(ROOT / args.script),
         ]
         before = scrape_metrics(args.base_url + "/metrics")
@@ -254,7 +266,9 @@ def main() -> int:
         reqs = m.get("http_reqs", {})
         stages = {}
         for stage in ("idem", "features", "ml", "rules", "combine"):
-            q = histogram_quantiles(before, after, "fade_decision_latency_seconds", {"stage": stage})
+            q = histogram_quantiles(
+                before, after, "fade_decision_latency_seconds", {"stage": stage}
+            )
             if q.get("count"):
                 stages[stage] = q
         decisions = counter_delta(before, after, "fade_decisions_total")
@@ -267,33 +281,37 @@ def main() -> int:
         if client_p99 and server_p99:
             agreement = round(abs(client_p99 - server_p99) / max(client_p99, 1e-9) * 100, 2)
 
-        runs.append({
-            "run": i,
-            "started_at": started,
-            "elapsed_s": round(elapsed, 2),
-            "command": " ".join(cmd),
-            "k6": {
-                "requests": reqs.get("count"),
-                "throughput_rps": round(reqs.get("rate", 0.0), 3),
-                "error_rate": failed.get("value", 0.0),
-                "degraded_rate": m.get("degraded_decisions", {}).get("value"),
-                "p50_ms": dur.get("med"),
-                "p95_ms": dur.get("p(95)"),
-                "p99_ms": dur.get("p(99)"),
-                "p999_ms": dur.get("p(99.9)"),
-                "max_ms": dur.get("max"),
-                "thresholds": {k: v.get("thresholds") for k, v in m.items() if v.get("thresholds")},
-            },
-            "server": {
-                "requests": requests,
-                "decisions": decisions,
-                "shed": shed,
-                "http": gh,
-                "stages_ms": stages,
-            },
-            "k6_vs_server_p99_delta_pct": agreement,
-            "exit_code": proc.returncode,
-        })
+        runs.append(
+            {
+                "run": i,
+                "started_at": started,
+                "elapsed_s": round(elapsed, 2),
+                "command": " ".join(cmd),
+                "k6": {
+                    "requests": reqs.get("count"),
+                    "throughput_rps": round(reqs.get("rate", 0.0), 3),
+                    "error_rate": failed.get("value", 0.0),
+                    "degraded_rate": m.get("degraded_decisions", {}).get("value"),
+                    "p50_ms": dur.get("med"),
+                    "p95_ms": dur.get("p(95)"),
+                    "p99_ms": dur.get("p(99)"),
+                    "p999_ms": dur.get("p(99.9)"),
+                    "max_ms": dur.get("max"),
+                    "thresholds": {
+                        k: v.get("thresholds") for k, v in m.items() if v.get("thresholds")
+                    },
+                },
+                "server": {
+                    "requests": requests,
+                    "decisions": decisions,
+                    "shed": shed,
+                    "http": gh,
+                    "stages_ms": stages,
+                },
+                "k6_vs_server_p99_delta_pct": agreement,
+                "exit_code": proc.returncode,
+            }
+        )
 
     p99s = [r["k6"]["p99_ms"] for r in runs if r["k6"]["p99_ms"] is not None]
     errs = [r["k6"]["error_rate"] for r in runs]
@@ -341,11 +359,22 @@ def main() -> int:
             f"{r['k6']['degraded_rate']} | {r['server']['http'].get('p99')} | "
             f"{r['k6_vs_server_p99_delta_pct']}% |"
         )
-    md += ["", f"Median p99: {record['median']['p99_ms']} ms "
-               f"(range {record['median']['p99_range_ms']})"]
+    md += [
+        "",
+        f"Median p99: {record['median']['p99_ms']} ms "
+        f"(range {record['median']['p99_range_ms']})",
+    ]
     (out_dir / f"{args.scenario.lower()}.md").write_text("\n".join(md) + "\n")
-    print(json.dumps({"scenario": args.scenario, "median_p99_ms": record["median"]["p99_ms"],
-                      "json": str(json_path)}, indent=2))
+    print(
+        json.dumps(
+            {
+                "scenario": args.scenario,
+                "median_p99_ms": record["median"]["p99_ms"],
+                "json": str(json_path),
+            },
+            indent=2,
+        )
+    )
     return 0 if all(r["exit_code"] == 0 for r in runs) else 1
 
 

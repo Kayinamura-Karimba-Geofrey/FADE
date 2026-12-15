@@ -57,7 +57,11 @@ def load_split(data_dir: Path) -> tuple[Any, ...]:
     test = frame[frame["split"] == "test"].reset_index(drop=True)
     if train.empty or valid.empty or test.empty:
         raise ValueError("missing split")
-    if train[TARGET_COLUMN].nunique() < 2 or valid[TARGET_COLUMN].nunique() < 2 or test[TARGET_COLUMN].nunique() < 2:
+    if (
+        train[TARGET_COLUMN].nunique() < 2
+        or valid[TARGET_COLUMN].nunique() < 2
+        or test[TARGET_COLUMN].nunique() < 2
+    ):
         raise ValueError("split lacks both classes")
     Xtr = train[list(FEATURE_NAMES)].to_numpy(dtype=np.float32)
     Xva = valid[list(FEATURE_NAMES)].to_numpy(dtype=np.float32)
@@ -70,7 +74,9 @@ def load_split(data_dir: Path) -> tuple[Any, ...]:
 
 def anomaly_scores(iso: IsolationForest, X: np.ndarray, cdf: np.ndarray) -> np.ndarray:
     raw = -iso.score_samples(X)
-    return np.interp(raw, cdf, np.linspace(0.0, 1.0, len(cdf)), left=0.0, right=1.0).astype(np.float64)
+    return np.interp(raw, cdf, np.linspace(0.0, 1.0, len(cdf)), left=0.0, right=1.0).astype(
+        np.float64
+    )
 
 
 def ml_scores(fp: np.ndarray, an: np.ndarray, w_fp: float = 0.7, w_an: float = 0.3) -> np.ndarray:
@@ -108,7 +114,9 @@ def train_baseline_logistic(
     return {
         "valid": evaluate_binary(yva, pva, amounts=amounts_va, scenarios=scenarios_va),
         "test": evaluate_binary(yte, pte, amounts=amounts_te, scenarios=scenarios_te),
-        "coefficients": {name: float(v) for name, v in zip(FEATURE_NAMES, model.coef_[0], strict=False)},
+        "coefficients": {
+            name: float(v) for name, v in zip(FEATURE_NAMES, model.coef_[0], strict=False)
+        },
     }
 
 
@@ -129,24 +137,32 @@ def main() -> None:
     frame, train, valid, test, Xtr, Xva, Xte, ytr, yva, yte = load_split(args.data_dir)
     amounts_va = valid["amount"].to_numpy(dtype=float) if "amount" in valid else np.ones(len(valid))
     amounts_te = test["amount"].to_numpy(dtype=float) if "amount" in test else np.ones(len(test))
-    scenarios_va = valid["scenario"].to_numpy() if "scenario" in valid else np.array([""] * len(valid))
+    scenarios_va = (
+        valid["scenario"].to_numpy() if "scenario" in valid else np.array([""] * len(valid))
+    )
     scenarios_te = test["scenario"].to_numpy() if "scenario" in test else np.array([""] * len(test))
 
     rng = np.random.default_rng(SEED)
 
     # Baseline logistic regression (skipped if BASELINE_SKIP env set for speed).
     import os as _os
+
     if _os.environ.get("BASELINE_SKIP") == "1":
         baseline_metrics = {}
     else:
-        baseline_metrics = train_baseline_logistic(Xtr, ytr, Xva, yva, Xte, yte, amounts_va, amounts_te, scenarios_va, scenarios_te)
+        baseline_metrics = train_baseline_logistic(
+            Xtr, ytr, Xva, yva, Xte, yte, amounts_va, amounts_te, scenarios_va, scenarios_te
+        )
 
     # Isolation forest on LEGIT only.
     legit_mask = ytr == 0
     Xtr_legit = Xtr[legit_mask]
     iso = IsolationForest(
-        n_estimators=200, max_samples=min(10000, len(Xtr_legit)), contamination="auto",
-        random_state=SEED, n_jobs=4,
+        n_estimators=200,
+        max_samples=min(10000, len(Xtr_legit)),
+        contamination="auto",
+        random_state=SEED,
+        n_jobs=4,
     )
     iso.fit(Xtr_legit)
     raw_legit = -iso.score_samples(Xtr_legit)
@@ -158,9 +174,19 @@ def main() -> None:
     # Monotone constraints comparison.
     monotone_list = []
     increasing = {
-        "velocity_1m", "velocity_10m", "velocity_1h", "amount_sum_10m", "amount_sum_24h",
-        "near_limit_ratio", "small_txn_run_1h", "new_device", "sim_changed_72h", "night_hour",
-        "cycle_len_2_4", "agent_float_delta_pct", "kyc_tier",
+        "velocity_1m",
+        "velocity_10m",
+        "velocity_1h",
+        "amount_sum_10m",
+        "amount_sum_24h",
+        "near_limit_ratio",
+        "small_txn_run_1h",
+        "new_device",
+        "sim_changed_72h",
+        "night_hour",
+        "cycle_len_2_4",
+        "agent_float_delta_pct",
+        "kyc_tier",
     }
     decreasing = {"account_age_days"}
     for name in FEATURE_NAMES:
@@ -171,27 +197,40 @@ def main() -> None:
         else:
             monotone_list.append(0)
 
-    def train_lgb(params: dict[str, Any], monotone: bool = False, Xtr_in: np.ndarray | None = None, ytr_in: np.ndarray | None = None, Xva_in: np.ndarray | None = None, yva_in: np.ndarray | None = None) -> Any:
+    def train_lgb(
+        params: dict[str, Any],
+        monotone: bool = False,
+        Xtr_in: np.ndarray | None = None,
+        ytr_in: np.ndarray | None = None,
+        Xva_in: np.ndarray | None = None,
+        yva_in: np.ndarray | None = None,
+    ) -> Any:
         _Xtr = Xtr if Xtr_in is None else Xtr_in
         _ytr = ytr if ytr_in is None else ytr_in
         _Xva = Xva if Xva_in is None else Xva_in
         _yva = yva if yva_in is None else yva_in
         p = dict(params)
-        p.update({
-            "objective": "binary",
-            "metric": "average_precision",
-            "verbosity": -1,
-            "seed": SEED,
-            "num_threads": 4,
-            "feature_pre_filter": False,
-        })
+        p.update(
+            {
+                "objective": "binary",
+                "metric": "average_precision",
+                "verbosity": -1,
+                "seed": SEED,
+                "num_threads": 4,
+                "feature_pre_filter": False,
+            }
+        )
         if monotone:
             p["monotone_constraints"] = monotone_list
         dtr = lgb.Dataset(_Xtr, label=_ytr, feature_name=list(FEATURE_NAMES))
         dva = lgb.Dataset(_Xva, label=_yva, feature_name=list(FEATURE_NAMES), reference=dtr)
         callbacks: list[Any] = [lgb.early_stopping(50, verbose=False), lgb.log_evaluation(0)]
         booster = lgb.train(
-            p, dtr, num_boost_round=200, valid_sets=[dva], callbacks=callbacks,
+            p,
+            dtr,
+            num_boost_round=200,
+            valid_sets=[dva],
+            callbacks=callbacks,
         )
         return booster
 
@@ -216,6 +255,7 @@ def main() -> None:
         pred = booster.predict(Xva, num_iteration=booster.best_iteration)
         # PR-AUC
         from sklearn.metrics import average_precision_score
+
         return float(average_precision_score(yva, pred))
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -230,10 +270,13 @@ def main() -> None:
     pu = unconstrained.predict(Xva, num_iteration=unconstrained.best_iteration)
     pc = constrained.predict(Xva, num_iteration=constrained.best_iteration)
     from sklearn.metrics import average_precision_score
+
     monotone_report = {
         "unconstrained_valid_pr_auc": float(average_precision_score(yva, pu)),
         "constrained_valid_pr_auc": float(average_precision_score(yva, pc)),
-        "selected": "unconstrained" if average_precision_score(yva, pu) >= average_precision_score(yva, pc) else "constrained",
+        "selected": "unconstrained"
+        if average_precision_score(yva, pu) >= average_precision_score(yva, pc)
+        else "constrained",
     }
     if monotone_report["selected"] == "constrained":
         final_booster = constrained
@@ -263,8 +306,12 @@ def main() -> None:
         "version": args.version,
         "seed": SEED,
         "split_sizes": {
-            "train": int(len(train)), "valid": int(len(valid)), "test": int(len(test)),
-            "train_fraud": int(ytr.sum()), "valid_fraud": int(yva.sum()), "test_fraud": int(yte.sum()),
+            "train": int(len(train)),
+            "valid": int(len(valid)),
+            "test": int(len(test)),
+            "train_fraud": int(ytr.sum()),
+            "valid_fraud": int(yva.sum()),
+            "test_fraud": int(yte.sum()),
         },
         "optuna": {
             "best_value": float(study.best_value),
@@ -276,15 +323,25 @@ def main() -> None:
         "baseline_logistic": baseline_metrics,
         "lightgbm": {
             "valid_raw": evaluate_binary(yva, raw_va, amounts=amounts_va, scenarios=scenarios_va),
-            "valid_calibrated": evaluate_binary(yva, cal_va, amounts=amounts_va, scenarios=scenarios_va),
+            "valid_calibrated": evaluate_binary(
+                yva, cal_va, amounts=amounts_va, scenarios=scenarios_va
+            ),
             "test_raw": evaluate_binary(yte, raw_te, amounts=amounts_te, scenarios=scenarios_te),
-            "test_calibrated": evaluate_binary(yte, cal_te, amounts=amounts_te, scenarios=scenarios_te),
-            "ml_score_valid": evaluate_binary(yva, ms_va / 100.0, amounts=amounts_va, scenarios=scenarios_va),
-            "ml_score_test": evaluate_binary(yte, ms_te / 100.0, amounts=amounts_te, scenarios=scenarios_te),
+            "test_calibrated": evaluate_binary(
+                yte, cal_te, amounts=amounts_te, scenarios=scenarios_te
+            ),
+            "ml_score_valid": evaluate_binary(
+                yva, ms_va / 100.0, amounts=amounts_va, scenarios=scenarios_va
+            ),
+            "ml_score_test": evaluate_binary(
+                yte, ms_te / 100.0, amounts=amounts_te, scenarios=scenarios_te
+            ),
         },
         "anomaly": {
             "train_percentiles": {
-                "p1": float(np.percentile(an_tr, 1)), "p50": float(np.percentile(an_tr, 50)), "p99": float(np.percentile(an_tr, 99)),
+                "p1": float(np.percentile(an_tr, 1)),
+                "p50": float(np.percentile(an_tr, 50)),
+                "p99": float(np.percentile(an_tr, 99)),
             }
         },
     }
@@ -293,7 +350,9 @@ def main() -> None:
     background_n = min(1000, len(Xtr))
     bg_idx = rng.choice(len(Xtr), size=background_n, replace=False)
     background = Xtr[bg_idx]
-    explainer = shap.TreeExplainer(final_booster, data=background, feature_perturbation="interventional")
+    explainer = shap.TreeExplainer(
+        final_booster, data=background, feature_perturbation="interventional"
+    )
     shap_sample_n = min(2000, len(Xte))
     shap_idx = rng.choice(len(Xte), size=shap_sample_n, replace=False)
     shap_values = explainer.shap_values(Xte[shap_idx])
@@ -303,33 +362,52 @@ def main() -> None:
         shap_values = shap_values[:, :, 1]
     mean_abs = np.abs(shap_values).mean(axis=0)
     top_features = sorted(
-            [{"feature": name, "mean_abs_shap": float(v)} for name, v in zip(FEATURE_NAMES, mean_abs, strict=False)],
-            key=lambda x: float(cast(Any, x)["mean_abs_shap"]), reverse=True,
-        )
+        [
+            {"feature": name, "mean_abs_shap": float(v)}
+            for name, v in zip(FEATURE_NAMES, mean_abs, strict=False)
+        ],
+        key=lambda x: float(cast(Any, x)["mean_abs_shap"]),
+        reverse=True,
+    )
     metrics["shap_top10"] = top_features[:10]
 
     # Save artifacts.
     final_booster.save_model(str(out / "model.txt"))
     joblib.dump(iso, out / "isoforest.joblib")
-    (out / "isoforest_cdf.json").write_text(json.dumps([_native(x) for x in cdf.tolist()]), encoding="utf-8")
-    (out / "calibrator.json").write_text(json.dumps({
-        "x": [_native(x) for x in calibrator.X_thresholds_.tolist()],
-        "y": [_native(x) for x in calibrator.y_thresholds_.tolist()],
-    }), encoding="utf-8")
-    (out / "features.json").write_text(json.dumps(feature_manifest(load_vocab()), indent=2), encoding="utf-8")
+    (out / "isoforest_cdf.json").write_text(
+        json.dumps([_native(x) for x in cdf.tolist()]), encoding="utf-8"
+    )
+    (out / "calibrator.json").write_text(
+        json.dumps(
+            {
+                "x": [_native(x) for x in calibrator.X_thresholds_.tolist()],
+                "y": [_native(x) for x in calibrator.y_thresholds_.tolist()],
+            }
+        ),
+        encoding="utf-8",
+    )
+    (out / "features.json").write_text(
+        json.dumps(feature_manifest(load_vocab()), indent=2), encoding="utf-8"
+    )
 
     # SHAP background parquet.
     import pyarrow as pa
     import pyarrow.parquet as pq
+
     bg_frame = pd.DataFrame(background, columns=list(FEATURE_NAMES))
-    pq.write_table(pa.Table.from_pandas(bg_frame, preserve_index=False), out / "shap_background.parquet")
+    pq.write_table(
+        pa.Table.from_pandas(bg_frame, preserve_index=False), out / "shap_background.parquet"
+    )
 
     # Training quantiles for PSI.
     train_quantiles = {
         "ml_score": np.quantile(ms_tr, np.linspace(0, 1, 21)).tolist(),
         "fraud_prob": np.quantile(fp_tr, np.linspace(0, 1, 21)).tolist(),
     }
-    save_json(out / "training_quantiles.json", {k: [_native(x) for x in v] for k, v in train_quantiles.items()})
+    save_json(
+        out / "training_quantiles.json",
+        {k: [_native(x) for x in v] for k, v in train_quantiles.items()},
+    )
 
     # Golden predictions.
     golden_n = 200
@@ -338,18 +416,24 @@ def main() -> None:
     for idx in golden_idx:
         row = Xte[idx]
         fv = {name: _native(row[i]) for i, name in enumerate(FEATURE_NAMES)}
-        fp_one = float(calibrator.predict(final_booster.predict(row.reshape(1, -1), num_iteration=best_iteration))[0])
+        fp_one = float(
+            calibrator.predict(
+                final_booster.predict(row.reshape(1, -1), num_iteration=best_iteration)
+            )[0]
+        )
         an_one = float(anomaly_scores(iso, row.reshape(1, -1), cdf)[0])
         ms_one = int(ml_scores(np.array([fp_one]), np.array([an_one]))[0])
-        golden.append({
-            "features": fv,
-            "expected": {
-                "fraud_prob": fp_one,
-                "anomaly_score": an_one,
-                "ml_score": ms_one,
-                "model_version": args.version,
-            },
-        })
+        golden.append(
+            {
+                "features": fv,
+                "expected": {
+                    "fraud_prob": fp_one,
+                    "anomaly_score": an_one,
+                    "ml_score": ms_one,
+                    "model_version": args.version,
+                },
+            }
+        )
     save_json(out / "golden_predictions.json", golden)
 
     save_json(out / "metrics.json", metrics)
@@ -372,9 +456,16 @@ def main() -> None:
             manifest["files"][path.name] = _sha256(path)
     save_json(out / "manifest.json", manifest)
 
-    print(json.dumps({"version": args.version, "test_pr_auc": metrics["lightgbm"]["test_calibrated"]["pr_auc"]}, indent=2))
+    print(
+        json.dumps(
+            {
+                "version": args.version,
+                "test_pr_auc": metrics["lightgbm"]["test_calibrated"]["pr_auc"],
+            },
+            indent=2,
+        )
+    )
 
 
 if __name__ == "__main__":
     main()
-

@@ -25,7 +25,9 @@ def threshold_at_fpr(y: np.ndarray, scores: np.ndarray, target_fpr: float) -> tu
     return threshold, achieved
 
 
-def classification_at_threshold(y: np.ndarray, scores: np.ndarray, threshold: float) -> dict[str, float]:
+def classification_at_threshold(
+    y: np.ndarray, scores: np.ndarray, threshold: float
+) -> dict[str, float]:
     pred = (np.asarray(scores) >= threshold).astype(int)
     y = np.asarray(y).astype(int)
     tp = int(((pred == 1) & (y == 1)).sum())
@@ -35,8 +37,12 @@ def classification_at_threshold(y: np.ndarray, scores: np.ndarray, threshold: fl
     precision = tp / (tp + fp) if tp + fp else 0.0
     recall = tp / (tp + fn) if tp + fn else 0.0
     return {
-        "tp": tp, "fp": fp, "tn": tn, "fn": fn,
-        "precision": precision, "recall": recall,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
+        "precision": precision,
+        "recall": recall,
         "achieved_fpr": fp / (fp + tn) if fp + tn else 0.0,
     }
 
@@ -58,7 +64,9 @@ def ece(y: np.ndarray, prob: np.ndarray, bins: int = 10) -> tuple[float, list[di
         mean_obs = float(y[mask].mean())
         weight = float(mask.sum() / total)
         ece_value += weight * abs(mean_pred - mean_obs)
-        curve.append({"bin": i, "count": int(mask.sum()), "mean_pred": mean_pred, "mean_obs": mean_obs})
+        curve.append(
+            {"bin": i, "count": int(mask.sum()), "mean_pred": mean_pred, "mean_obs": mean_obs}
+        )
     return float(ece_value), curve
 
 
@@ -88,7 +96,7 @@ def per_scenario_recall(
         mask = (scenarios == scenario) & (y == 1)
         if not mask.any():
             continue
-        recall = float(((scores[mask] >= threshold)).mean())
+        recall = float((scores[mask] >= threshold).mean())
         out[scenario] = {"n": int(mask.sum()), "recall": recall}
     return out
 

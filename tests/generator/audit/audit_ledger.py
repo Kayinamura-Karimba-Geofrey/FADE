@@ -105,7 +105,9 @@ def audit(path: Path) -> Report:
         if int(row._6) != before:  # sender.balance_before
             mismatch += 1
             if len(examples) < 5:
-                examples.append(f"{row.event_time} {row.event_id} {txn} recorded={row._6} replayed={before}")
+                examples.append(
+                    f"{row.event_time} {row.event_id} {txn} recorded={row._6} replayed={before}"
+                )
         if txn == "CASH_IN":
             balances[sender] = before + amount - fee
             balances[recipient] += amount

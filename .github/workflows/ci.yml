@@ -37,8 +37,18 @@ jobs:
   python:
     name: Python
     runs-on: ubuntu-latest
+    services:
+      redis:
+        image: redis:7.4.1-alpine3.20
+        ports:
+          - 6379/tcp
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-retries 15
     steps:
       - uses: actions/checkout@v4.2.2
+
+      - uses: actions/setup-go@v5.3.0
+        with:
+          go-version-file: go.mod
 
       - uses: astral-sh/setup-uv@v5.4.0
         with:
@@ -60,6 +70,13 @@ jobs:
       - name: pytest
         run: uv run pytest
 
+      - name: Verify golden replay
+        env:
+          REDIS_ADDR: localhost:${{ job.services.redis.ports[6379] }}
+        run: |
+          uv run python -m generator run --out "$RUNNER_TEMP/golden" --config configs/golden.yaml
+          DATASET="$RUNNER_TEMP/golden" make replay-regression
+
   dashboard:
     name: Dashboard
     runs-on: ubuntu-latest
@@ -75,6 +92,10 @@ jobs:
           cache: npm
           cache-dependency-path: dashboard/package-lock.json
 
+      - uses: actions/setup-go@v5.3.0
+        with:
+          go-version-file: go.mod
+
       - name: Install dependencies
         run: npm ci
 
@@ -83,6 +104,13 @@ jobs:
 
       - name: build
         run: npm run build
+
+      - name: Browser approval flow
+        working-directory: .
+        env:
+          FADE_BROWSER_TEST: "1"
+          CHROMIUM: google-chrome
+        run: go test ./internal/api -run '^TestDashboardBrowser$' -count=1 -timeout 6m -v
 
   compose:
     name: Compose

@@ -79,7 +79,11 @@ def verify_dataset(out_dir: Path | str) -> tuple[bool, list[tuple[str, bool, str
         size = path.stat().st_size
         ok = digest == meta["sha256"] and size == meta["bytes"]
         checks.append(
-            (f"sha256:{name}", ok, f"{size} bytes, {digest[:16]}..." if ok else "hash/size mismatch")
+            (
+                f"sha256:{name}",
+                ok,
+                f"{size} bytes, {digest[:16]}..." if ok else "hash/size mismatch",
+            )
         )
 
     counts = manifest["counts"]

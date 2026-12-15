@@ -69,10 +69,17 @@ def cmd_register(args: argparse.Namespace) -> None:
     if not path.is_dir():
         raise SystemExit(f"artifact directory missing: {path}")
     required = [
-        "model.txt", "features.json", "metrics.json", "manifest.json",
-        "calibrator.json", "isoforest.joblib", "isoforest_cdf.json",
-        "shap_background.parquet", "golden_predictions.json",
-        "training_quantiles.json", "model_card.md",
+        "model.txt",
+        "features.json",
+        "metrics.json",
+        "manifest.json",
+        "calibrator.json",
+        "isoforest.joblib",
+        "isoforest_cdf.json",
+        "shap_background.parquet",
+        "golden_predictions.json",
+        "training_quantiles.json",
+        "model_card.md",
     ]
     for name in required:
         if not (path / name).exists():
@@ -119,9 +126,13 @@ def cmd_promote(args: argparse.Namespace) -> None:
         active_metrics = json.loads((MODELS_DIR / active / "metrics.json").read_text())
         old_pr = active_metrics["lightgbm"]["test_calibrated"]["pr_auc"]
         old_recall = active_metrics["lightgbm"]["test_calibrated"]["fpr_1"]["recall"]
-        old_scn = active_metrics["lightgbm"]["test_calibrated"]["fpr_1"].get("per_scenario_recall", {})
+        old_scn = active_metrics["lightgbm"]["test_calibrated"]["fpr_1"].get(
+            "per_scenario_recall", {}
+        )
         check("pr_auc", new_pr >= old_pr - 0.005, {"new": new_pr, "old": old_pr})
-        check("recall_1pct", new_recall >= old_recall - 0.01, {"new": new_recall, "old": old_recall})
+        check(
+            "recall_1pct", new_recall >= old_recall - 0.01, {"new": new_recall, "old": old_recall}
+        )
         scn_ok = True
         for scn, info in old_scn.items():
             if scn in new_scn and new_scn[scn].get("recall", 0) < info.get("recall", 0) - 0.05:
@@ -134,10 +145,13 @@ def cmd_promote(args: argparse.Namespace) -> None:
             base_pr = baseline.get("test", {}).get("pr_auc", 0.0)
             base_recall = baseline.get("test", {}).get("fpr_1", {}).get("recall", 0.0)
             check("baseline_pr_auc", new_pr >= base_pr - 0.005, {"new": new_pr, "base": base_pr})
-            check("baseline_recall", new_recall >= base_recall - 0.01, {"new": new_recall, "base": base_recall})
+            check(
+                "baseline_recall",
+                new_recall >= base_recall - 0.01,
+                {"new": new_recall, "base": base_recall},
+            )
         else:
             check("baseline_present", True, "no baseline metrics recorded")
-
 
     versions[args.version]["promotion_gate"] = gate
     if not gate["passed"]:
@@ -165,7 +179,9 @@ def cmd_verify(args: argparse.Namespace) -> None:
     data = _load()
     version = args.version
     if version is None:
-        version = next((v for v, i in data.get("versions", {}).items() if i.get("status") == "active"), None)
+        version = next(
+            (v for v, i in data.get("versions", {}).items() if i.get("status") == "active"), None
+        )
     if version is None:
         raise SystemExit("no active version")
     path = MODELS_DIR / version
@@ -191,8 +207,14 @@ def main() -> None:
     ver = sub.add_parser("verify")
     ver.add_argument("version", nargs="?")
     args = parser.parse_args()
-    {"list": cmd_list, "show": cmd_show, "register": cmd_register,
-     "promote": cmd_promote, "retire": cmd_retire, "verify": cmd_verify}[args.command](args)
+    {
+        "list": cmd_list,
+        "show": cmd_show,
+        "register": cmd_register,
+        "promote": cmd_promote,
+        "retire": cmd_retire,
+        "verify": cmd_verify,
+    }[args.command](args)
 
 
 if __name__ == "__main__":

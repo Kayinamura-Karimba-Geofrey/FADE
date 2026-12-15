@@ -15,4 +15,3 @@ def test_top_contributions_sorted() -> None:
 def test_additivity_holds() -> None:
     assert additivity_holds(0.5, np.array([0.1, -0.2]), 0.4)
     assert not additivity_holds(0.5, np.array([0.1, -0.2]), 0.9)
-

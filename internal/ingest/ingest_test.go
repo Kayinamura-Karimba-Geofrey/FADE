@@ -3,6 +3,7 @@ package ingest
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"os"
 	"strings"
@@ -31,6 +32,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	flag.Parse()
 	cfg, err := config.LoadFeatures("../../config/features.parity.yaml")
 	if err != nil {
 		panic(err)
@@ -39,7 +41,7 @@ func TestMain(m *testing.M) {
 
 	var cleanups []func()
 	testRedisAddr = os.Getenv("FADE_TEST_REDIS_ADDR")
-	if testRedisAddr == "" {
+	if testRedisAddr == "" && !testing.Short() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		container, err := rediscontainer.Run(ctx, "redis:7.4.1-alpine3.20")
 		cancel()
@@ -55,7 +57,7 @@ func TestMain(m *testing.M) {
 		}
 	}
 	testBrokers = os.Getenv("FADE_TEST_KAFKA_BROKERS")
-	if testBrokers == "" {
+	if testBrokers == "" && !testing.Short() {
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 		container, err := redpandacontainer.Run(ctx, "redpandadata/redpanda:v24.3.4")
 		cancel()

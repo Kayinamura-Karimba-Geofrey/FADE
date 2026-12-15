@@ -80,7 +80,6 @@ def version() -> dict[str, str]:
     return {"service": "ml-scorer", "version": os.environ.get("FADE_VERSION", "1.0.0"), "api": "v1"}
 
 
-
 @app.get("/readyz")
 def readyz() -> dict[str, str]:
     if _model is None:

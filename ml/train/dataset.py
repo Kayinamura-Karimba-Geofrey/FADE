@@ -42,7 +42,10 @@ def load_inputs(data_dir: Path, features_path: Path | None = None) -> pd.DataFra
 
     features = pq.read_table(features_path).to_pandas()
     labels = pq.read_table(labels_path).to_pandas()
-    events = pq.read_table(events_path, columns=["event_id", "event_time", "txn_type", "channel", "amount", "sender.account_id"]).to_pandas()
+    events = pq.read_table(
+        events_path,
+        columns=["event_id", "event_time", "txn_type", "channel", "amount", "sender.account_id"],
+    ).to_pandas()
     events = events.rename(columns={"sender.account_id": "account_id"})
     # Events parquet can contain byte-identical duplicate rows for retried publishes; collapse them.
     events = events.drop_duplicates(subset=["event_id"], keep="first")
@@ -85,17 +88,34 @@ def encode_features(frame: pd.DataFrame) -> pd.DataFrame:
     out[TARGET_COLUMN] = (out["label"] == "FRAUD").astype("int8")
     # Cast to the model dtypes.
     int32_fields = {
-        "velocity_1m", "velocity_10m", "velocity_1h", "distinct_recip_24h", "small_txn_run_1h",
-        "time_since_sim_change_min", "acc_per_device_7d", "recip_distinct_senders_24h",
-        "recip_cashout_lag_min", "cycle_len_2_4", "account_age_days", "kyc_tier",
-        "txn_type", "channel",
+        "velocity_1m",
+        "velocity_10m",
+        "velocity_1h",
+        "distinct_recip_24h",
+        "small_txn_run_1h",
+        "time_since_sim_change_min",
+        "acc_per_device_7d",
+        "recip_distinct_senders_24h",
+        "recip_cashout_lag_min",
+        "cycle_len_2_4",
+        "account_age_days",
+        "kyc_tier",
+        "txn_type",
+        "channel",
     }
     for name in int32_fields:
         out[name] = out[name].astype("int32")
     for name in ("amount_sum_10m", "amount_sum_24h"):
         out[name] = out[name].astype("int64")
-    for name in ("amount_vs_avg_30d", "amount_zscore_30d", "near_limit_ratio", "new_geo_km",
-                 "inbound_outbound_ratio_1h", "agent_cico_ratio_24h", "agent_float_delta_pct"):
+    for name in (
+        "amount_vs_avg_30d",
+        "amount_zscore_30d",
+        "near_limit_ratio",
+        "new_geo_km",
+        "inbound_outbound_ratio_1h",
+        "agent_cico_ratio_24h",
+        "agent_float_delta_pct",
+    ):
         out[name] = out[name].astype("float32")
     for name in BOOL_FEATURES:
         out[name] = out[name].astype("int8")
@@ -124,7 +144,11 @@ def write_table(frame: pd.DataFrame, output: Path) -> None:
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
     # Keep metadata columns alongside features for reporting and auditing.
-    keep = ["event_id", "event_time", "account_id", "amount", "scenario", "label", "split"] + list(FEATURE_NAMES) + [TARGET_COLUMN]
+    keep = (
+        ["event_id", "event_time", "account_id", "amount", "scenario", "label", "split"]
+        + list(FEATURE_NAMES)
+        + [TARGET_COLUMN]
+    )
     frame[keep].to_parquet(output, index=False)
 
 
@@ -164,7 +188,9 @@ def main() -> None:
         "splits": report,
         "split_boundaries_utc": {
             key: value.isoformat()
-            for key, value in __import__("ml.config", fromlist=["split_boundaries"]).split_boundaries().items()
+            for key, value in __import__("ml.config", fromlist=["split_boundaries"])
+            .split_boundaries()
+            .items()
         },
         "input_hashes": {
             "events": _sha256(data_dir / "events.parquet"),

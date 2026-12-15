@@ -20,6 +20,9 @@ import (
 
 func rulesPostgresDSN(t *testing.T) string {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("PostgreSQL integration test")
+	}
 	if dsn := os.Getenv("FADE_TEST_POSTGRES_DSN"); dsn != "" {
 		return dsn
 	}

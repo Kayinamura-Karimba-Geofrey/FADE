@@ -149,8 +149,12 @@ class Report:
         return all(c.passed for c in self.checks)
 
     def render(self) -> str:
-        lines = [f"# {self.title}", "", "| check | measured | threshold | result |",
-                 "| --- | --- | --- | --- |"]
+        lines = [
+            f"# {self.title}",
+            "",
+            "| check | measured | threshold | result |",
+            "| --- | --- | --- | --- |",
+        ]
         for c in self.checks:
             result = "PASS" if c.passed else "FAIL"
             detail = f" {c.detail}" if c.detail else ""

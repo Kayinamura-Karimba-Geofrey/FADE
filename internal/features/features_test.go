@@ -3,6 +3,7 @@ package features
 import (
 	"context"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"math"
 	"os"
@@ -23,6 +24,7 @@ var (
 )
 
 func TestMain(m *testing.M) {
+	flag.Parse()
 	cfg, err := config.LoadFeatures("../../config/features.parity.yaml")
 	if err != nil {
 		panic(err)
@@ -31,7 +33,7 @@ func TestMain(m *testing.M) {
 
 	addr := os.Getenv("FADE_TEST_REDIS_ADDR")
 	cleanup := func() {}
-	if addr == "" {
+	if addr == "" && !testing.Short() {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 		container, err := rediscontainer.Run(ctx, "redis:7.4.1-alpine3.20")
 		cancel()

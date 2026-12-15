@@ -46,7 +46,7 @@ FIXED_INPUTS = [
 
 
 def rand_string(rng: random.Random) -> str:
-    alphabet = "abcXYZ019 _-éü€😀\t\n\"\\"
+    alphabet = 'abcXYZ019 _-éü€😀\t\n"\\'
     return "".join(rng.choice(alphabet) for _ in range(rng.randint(0, 12)))
 
 
@@ -57,7 +57,9 @@ def rand_number(rng: random.Random):
     if kind == 1:
         return rng.randint(-(10**6), 10**6)
     if kind == 2:
-        return struct.unpack(">d", struct.pack(">Q", rng.getrandbits(64)))[0] / 10 ** rng.randint(0, 12)
+        return struct.unpack(">d", struct.pack(">Q", rng.getrandbits(64)))[0] / 10 ** rng.randint(
+            0, 12
+        )
     if kind == 3:
         return rng.choice([0, 0.0, -0.0, 1e-7, 1e21, 1.5, -2.25, 1e-6])
     if kind == 4:
@@ -80,7 +82,9 @@ def rand_value(rng: random.Random, depth: int = 0):
         return rand_string(rng)
     if kind == "arr":
         return [rand_value(rng, depth + 1) for _ in range(rng.randint(0, 5))]
-    return {rand_string(rng) or f"k{i}": rand_value(rng, depth + 1) for i in range(rng.randint(0, 5))}
+    return {
+        rand_string(rng) or f"k{i}": rand_value(rng, depth + 1) for i in range(rng.randint(0, 5))
+    }
 
 
 def main() -> int:
@@ -105,7 +109,15 @@ def main() -> int:
         generated += 1
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps({"reference": f"rfc8785=={getattr(rfc8785, '__version__', '0.1.4')}", "cases": cases}, ensure_ascii=False, indent=0) + "\n", encoding="utf-8")
+    OUT.write_text(
+        json.dumps(
+            {"reference": f"rfc8785=={getattr(rfc8785, '__version__', '0.1.4')}", "cases": cases},
+            ensure_ascii=False,
+            indent=0,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
     print(f"wrote {len(cases)} cases to {OUT}")
     return 0
 

@@ -14,6 +14,9 @@ import (
 
 func testRedis(t *testing.T) *redis.Client {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("Redis integration test")
+	}
 	addr := os.Getenv("FADE_TEST_REDIS_ADDR")
 	cleanup := func() {}
 	if addr == "" {

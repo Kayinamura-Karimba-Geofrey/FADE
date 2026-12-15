@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 
 UPDATE=${UPDATE:-0}
 REASON=${REASON:-}
-OUT=${OUT:-/tmp/fade-replay-regression}
+DATASET=${DATASET:-data/golden}
 JOB=${JOB:-9001}
 REDIS_ADDR=${REDIS_ADDR:-localhost:6379}
 
@@ -18,10 +18,12 @@ if [[ "$UPDATE" == "1" ]]; then
   mkdir -p tests/golden-replay
 fi
 
-go build -o bin/fade ./cmd/fade
-rm -rf "$OUT"
-REDIS_ADDR="$REDIS_ADDR" ./bin/fade replay run \
-  --dataset data/golden \
+scratch=$(mktemp -d "${TMPDIR:-/tmp}/fade-replay-regression.XXXXXX")
+trap 'rm -rf -- "$scratch"' EXIT
+OUT=${OUT:-"$scratch/replay"}
+go build -o "$scratch/fade" ./cmd/fade
+REDIS_ADDR="$REDIS_ADDR" "$scratch/fade" replay run \
+  --dataset "$DATASET" \
   --baseline file:rules/prod.json \
   --candidate neutral=file:rules/prod.json \
   --job "$JOB" --out "$OUT" --seed 11 >/dev/null

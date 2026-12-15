@@ -17,6 +17,9 @@ import (
 
 func testPostgres(t *testing.T) (*PostgresStore, *pgxpool.Pool) {
 	t.Helper()
+	if testing.Short() {
+		t.Skip("PostgreSQL integration test")
+	}
 	dsn := os.Getenv("FADE_TEST_POSTGRES_DSN")
 	cleanup := func() {}
 	if dsn == "" {

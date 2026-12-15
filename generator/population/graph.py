@@ -64,9 +64,7 @@ class Contacts:
     bank: int = -1
 
 
-def _choose_distinct(
-    rng: Generator, pool: list[int], k: int, avoid: int = -1
-) -> list[int]:
+def _choose_distinct(rng: Generator, pool: list[int], k: int, avoid: int = -1) -> list[int]:
     """Sample ``k`` distinct indices from ``pool`` (excluding ``avoid``).
 
     Works on positions instead of copying/filtering the pool: the old
@@ -159,7 +157,9 @@ def build_world(config: GeneratorConfig, accounts: list[Account], rng: Generator
     customers = [a.idx for a in accounts if not a.is_agent and a.created_day < 0]
     agents = [a.idx for a in accounts if a.is_agent]
     traders = [
-        a.idx for a in accounts if not a.is_agent and a.created_day < 0 and a.segment == "small_trader"
+        a.idx
+        for a in accounts
+        if not a.is_agent and a.created_day < 0 and a.segment == "small_trader"
     ]
     if not traders:  # tiny fixtures may draw no traders - fall back to customers
         traders = list(customers)

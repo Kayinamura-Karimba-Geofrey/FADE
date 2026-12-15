@@ -158,10 +158,7 @@ def audit(path: Path) -> Report:
             violations[k]
             for k in ("amount", "fee", "currency", "session_id", "hash_prefix", "kyc_tier")
         ),
-        ", ".join(
-            f"{k}={v}" for k, v in sorted(violations.items()) if k != "pydantic"
-        )
-        or "0",
+        ", ".join(f"{k}={v}" for k, v in sorted(violations.items()) if k != "pydantic") or "0",
         "0 violations",
     )
     report.check(

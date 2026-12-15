@@ -5,6 +5,7 @@ Used by the chaos harness, the demo script and docs tests so every probe
 satisfies the frozen event contract (ULID timestamp == event_time, fee
 schedule, account/device/session formats).
 """
+
 from __future__ import annotations
 
 import argparse

@@ -112,7 +112,11 @@ def _reset_topic(admin: AdminClient, topic: str) -> None:
                 break
             time.sleep(0.2)
     futures = admin.create_topics(
-        [NewTopic(topic, num_partitions=DEFAULT_PARTITIONS, replication_factor=DEFAULT_REPLICATION)],
+        [
+            NewTopic(
+                topic, num_partitions=DEFAULT_PARTITIONS, replication_factor=DEFAULT_REPLICATION
+            )
+        ],
         request_timeout=20,
     )
     for future in futures.values():
@@ -129,9 +133,7 @@ def _iter_dataset(out_dir: Path) -> Any:
     events_path = out_dir / "events.jsonl.zst"
     if not arrivals_path.exists() or not events_path.exists():
         raise PublisherError(f"{out_dir} is missing arrivals.parquet or events.jsonl.zst")
-    arrivals = pq.read_table(
-        arrivals_path, columns=["event_id", "arrival_time", "seq"]
-    ).to_pylist()
+    arrivals = pq.read_table(arrivals_path, columns=["event_id", "arrival_time", "seq"]).to_pylist()
     dctx = zstd.ZstdDecompressor()
     with dctx.stream_reader(events_path.open("rb")) as reader:
         pending = b""
@@ -189,9 +191,7 @@ def publish_dataset(
 
     exists = _topic_partitions(admin, topic) is not None
     if exists and not reset and not _topic_is_empty(admin, topic, brokers):
-        raise PublisherError(
-            f"topic {topic!r} is not empty; pass --reset to truncate/recreate it"
-        )
+        raise PublisherError(f"topic {topic!r} is not empty; pass --reset to truncate/recreate it")
     if reset:
         _reset_topic(admin, topic)
     elif not exists:

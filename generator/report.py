@@ -23,14 +23,21 @@ def build_report(out_dir: Path | str) -> str:
     lines: list[str] = []
     lines.append("# FADE dataset report")
     lines.append("")
-    lines.append(f"- seed: {cfg['seed']}  accounts: {counts['accounts']}  "
-                 f"days: {cfg['days']}  start: {cfg['start_date']}")
-    lines.append(f"- events: {counts['events']} (unique {counts['events_unique']}, "
-                 f"duplicates {counts['duplicates']})")
-    lines.append(f"- planned legit: {counts['planned_legit']}  applied: {counts['applied']}  "
-                 f"skipped: {counts['skipped']}")
-    lines.append(f"- fraud rate: {_pct(counts['fraud_rate'])} "
-                 f"(target {_pct(cfg['fraud_rate'])})")
+    lines.append(
+        f"- seed: {cfg['seed']}  accounts: {counts['accounts']}  "
+        f"days: {cfg['days']}  start: {cfg['start_date']}"
+    )
+    lines.append(
+        f"- events: {counts['events']} (unique {counts['events_unique']}, "
+        f"duplicates {counts['duplicates']})"
+    )
+    lines.append(
+        f"- planned legit: {counts['planned_legit']}  applied: {counts['applied']}  "
+        f"skipped: {counts['skipped']}"
+    )
+    lines.append(
+        f"- fraud rate: {_pct(counts['fraud_rate'])} " f"(target {_pct(cfg['fraud_rate'])})"
+    )
     lines.append("- labels: " + ", ".join(f"{k}={v}" for k, v in counts["labels"].items()))
     lines.append("")
     lines.append("## Per-scenario counts")
@@ -49,12 +56,18 @@ def build_report(out_dir: Path | str) -> str:
     lines.append("| category | count | rate | config |")
     lines.append("| --- | ---: | ---: | ---: |")
     ncfg = cfg["noise"]
-    lines.append(f"| duplicate | {noise['duplicates']} | {_pct(noise['duplicates'] / total)} "
-                 f"| {_pct(ncfg['duplicate_rate'])} |")
-    lines.append(f"| delayed | {noise['delays']} | {_pct(noise['delays'] / total)} "
-                 f"| {_pct(ncfg['delay_rate'])} |")
-    lines.append(f"| late | {noise['late']} | {_pct(noise['late'] / total)} "
-                 f"| {_pct(ncfg['late_rate'])} |")
+    lines.append(
+        f"| duplicate | {noise['duplicates']} | {_pct(noise['duplicates'] / total)} "
+        f"| {_pct(ncfg['duplicate_rate'])} |"
+    )
+    lines.append(
+        f"| delayed | {noise['delays']} | {_pct(noise['delays'] / total)} "
+        f"| {_pct(ncfg['delay_rate'])} |"
+    )
+    lines.append(
+        f"| late | {noise['late']} | {_pct(noise['late'] / total)} "
+        f"| {_pct(ncfg['late_rate'])} |"
+    )
     lines.append(f"| on time | {noise['normal']} | {_pct(noise['normal'] / total)} | - |")
     lines.append("")
     lines.append("## Files")

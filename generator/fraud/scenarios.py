@@ -54,9 +54,7 @@ FLOORS: dict[str, int] = {
 }
 
 #: Circular run sizes = hops x reps with hops in 2..4, reps in 2..6.
-CIRC_SIZES: tuple[int, ...] = tuple(
-    sorted({h * r for h in range(2, 5) for r in range(2, 7)})
-)
+CIRC_SIZES: tuple[int, ...] = tuple(sorted({h * r for h in range(2, 5) for r in range(2, 7)}))
 
 #: Allowed run sizes per scenario (pre-drift).
 PARTS_PRE: dict[str, tuple[int, ...]] = {
@@ -304,8 +302,13 @@ def plan_fraud(config: GeneratorConfig, world: World, n_legit: int, rng: Generat
     heavy_cur = _Cursor(heavy_pool)
 
     days_pre = config.days if not config.drift.enabled else min(config.days, config.drift.start_day)
-    plan = FraudPlan(n_fraud=n_fraud, alloc=alloc, phase_split=phase, customer_pool=pool_size,
-                     agent_pool=agent_size)
+    plan = FraudPlan(
+        n_fraud=n_fraud,
+        alloc=alloc,
+        phase_split=phase,
+        customer_pool=pool_size,
+        agent_pool=agent_size,
+    )
 
     for scenario in SCENARIO_ORDER:
         if alloc[scenario] <= 0:
@@ -331,8 +334,9 @@ def plan_fraud(config: GeneratorConfig, world: World, n_legit: int, rng: Generat
             post = config.drift.enabled and day >= config.drift.start_day
             scale = 1.0 + config.drift.intensity if post else 1.0
             maker = _MAKERS[scenario]
-            events = maker(config, world, day, size, run_id, scale, cur, agent_cur, heavy_cur,
-                           rng, run_counter)
+            events = maker(
+                config, world, day, size, run_id, scale, cur, agent_cur, heavy_cur, rng, run_counter
+            )
             plan.events_by_day.setdefault(day, []).extend(events)
         plan.runs[scenario] = run_counter
 
@@ -751,7 +755,11 @@ def _make_social(
     lo, hi = 5.0 * scale, 15.0 * scale
     out: list[PendingEvent] = []
     for j in range(n_events):
-        ts = int(start + (j * span) / max(n_events, 1) + rng.uniform(0.0, 0.6) * (span / max(n_events, 1)))
+        ts = int(
+            start
+            + (j * span) / max(n_events, 1)
+            + rng.uniform(0.0, 0.6) * (span / max(n_events, 1))
+        )
         out.append(
             PendingEvent(
                 ts_ms=ts,

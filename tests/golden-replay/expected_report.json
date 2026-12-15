@@ -12,7 +12,7 @@
   "mode": "full",
   "state_policy": "ignore",
   "seed": 11,
-  "engine_version": "0.7.0",
+  "engine_version": "1.0.0",
   "configs": [
     {
       "label": "baseline",

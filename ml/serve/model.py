@@ -44,7 +44,9 @@ class ModelBundle:
         self.model_dir = Path(model_dir)
         self.feature_spec = json.loads((self.model_dir / "features.json").read_text())
         self.feature_names = [f["name"] for f in self.feature_spec["features"]]
-        self.feature_defaults = {f["name"]: f.get("default", 0) for f in self.feature_spec["features"]}
+        self.feature_defaults = {
+            f["name"]: f.get("default", 0) for f in self.feature_spec["features"]
+        }
         self.model_version = self.model_dir.name
         self.booster = lgb.Booster(model_file=str(self.model_dir / "model.txt"))
         cal = json.loads((self.model_dir / "calibrator.json").read_text())
@@ -58,7 +60,9 @@ class ModelBundle:
                 self.iso.n_jobs = 1
             except Exception:
                 pass
-        self.cdf = np.asarray(json.loads((self.model_dir / "isoforest_cdf.json").read_text()), dtype=float)
+        self.cdf = np.asarray(
+            json.loads((self.model_dir / "isoforest_cdf.json").read_text()), dtype=float
+        )
         bg = pd.read_parquet(self.model_dir / "shap_background.parquet")
         self.background = bg[self.feature_names].to_numpy(dtype=np.float32)
         self.explainer = shap.TreeExplainer(
@@ -115,13 +119,19 @@ class ModelBundle:
 
     def _predict_array(self, arr: np.ndarray, explain: bool) -> tuple[float, float, int]:
         raw_fp = float(self.booster.predict(arr)[0])
-        fp = float(np.interp(raw_fp, self.cal_x, self.cal_y, left=self.cal_y[0], right=self.cal_y[-1]))
+        fp = float(
+            np.interp(raw_fp, self.cal_x, self.cal_y, left=self.cal_y[0], right=self.cal_y[-1])
+        )
         raw_an = -self.iso.score_samples(arr)[0]
-        an = float(np.interp(raw_an, self.cdf, np.linspace(0.0, 1.0, len(self.cdf)), left=0.0, right=1.0))
+        an = float(
+            np.interp(raw_an, self.cdf, np.linspace(0.0, 1.0, len(self.cdf)), left=0.0, right=1.0)
+        )
         ms = int(round(100.0 * (0.7 * fp + 0.3 * an)))
         return fp, an, ms
 
-    def predict_batch(self, features_list: list[dict[str, Any]], explain: bool = False) -> list[ScoreResponse]:
+    def predict_batch(
+        self, features_list: list[dict[str, Any]], explain: bool = False
+    ) -> list[ScoreResponse]:
         """Score many rows with one vectorized pass.
 
         The trees see the same feature matrix they would see one row at a
@@ -139,16 +149,18 @@ class ModelBundle:
         ms = np.rint(100.0 * (0.7 * fp + 0.3 * an)).astype(int)
         out: list[ScoreResponse] = []
         for i in range(rows.shape[0]):
-            out.append(ScoreResponse(
-                model_version=self.model_version,
-                fraud_prob=float(fp[i]),
-                anomaly_score=float(an[i]),
-                ml_score=int(ms[i]),
-                status="OK",
-                latency_ms=0.0,
-                top_contributions=[],
-                explain_skipped=bool(explain),
-            ))
+            out.append(
+                ScoreResponse(
+                    model_version=self.model_version,
+                    fraud_prob=float(fp[i]),
+                    anomaly_score=float(an[i]),
+                    ml_score=int(ms[i]),
+                    status="OK",
+                    latency_ms=0.0,
+                    top_contributions=[],
+                    explain_skipped=bool(explain),
+                )
+            )
         return out
 
     def predict(self, features: dict[str, Any], explain: bool = False) -> ScoreResponse:
@@ -168,14 +180,18 @@ class ModelBundle:
             if elapsed_ms > 10.0:
                 explain_skipped = True
             else:
-                order = sorted(range(len(self.feature_names)), key=lambda i: abs(row[i]), reverse=True)[:5]
+                order = sorted(
+                    range(len(self.feature_names)), key=lambda i: abs(row[i]), reverse=True
+                )[:5]
                 for i in order:
-                    contributions.append(Contribution(
-                        feature=self.feature_names[i],
-                        value=float(arr[0, i]),
-                        shap=float(row[i]),
-                        direction="increases" if row[i] >= 0 else "decreases",
-                    ))
+                    contributions.append(
+                        Contribution(
+                            feature=self.feature_names[i],
+                            value=float(arr[0, i]),
+                            shap=float(row[i]),
+                            direction="increases" if row[i] >= 0 else "decreases",
+                        )
+                    )
         return ScoreResponse(
             model_version=self.model_version,
             fraud_prob=fp,

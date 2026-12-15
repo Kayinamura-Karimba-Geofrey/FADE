@@ -19,7 +19,9 @@ def top_contributions(
     shap_row: np.ndarray,
     k: int = 5,
 ) -> list[dict[str, Any]]:
-    order = sorted(range(len(feature_names)), key=lambda i: abs(float(shap_row[i])), reverse=True)[:k]
+    order = sorted(range(len(feature_names)), key=lambda i: abs(float(shap_row[i])), reverse=True)[
+        :k
+    ]
     out: list[dict[str, Any]] = []
     for i in order:
         sv = float(shap_row[i])
@@ -63,4 +65,3 @@ def verify_additivity(
         if not additivity_holds(base, shap_values[i], float(predictions[i]), atol=atol):
             return False
     return True
-

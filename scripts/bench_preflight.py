@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Pre-flight check for benchmarking. Exits non-zero unless --force."""
+
 from __future__ import annotations
 
 import argparse
@@ -35,7 +36,7 @@ def main() -> int:
     checks["cpu_governor"] = {"value": gov, "ok": gov in ("performance", "unknown")}
 
     # Disk free
-    free_gb = shutil.disk_usage(ROOT).free / (1024 ** 3)
+    free_gb = shutil.disk_usage(ROOT).free / (1024**3)
     checks["disk_free_gb"] = {"value": round(free_gb, 2), "ok": free_gb > 20}
 
     # Clock sync

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Aggregate bench/results/**/*.json into bench/results/<date>/bench-report.md."""
+
 from __future__ import annotations
 
 import json
@@ -43,7 +44,9 @@ def main() -> int:
             )
         median = data.get("median", {})
         lines.append("")
-        lines.append(f"Median p99 **{median.get('p99_ms')} ms** (range {median.get('p99_range_ms')}).")
+        lines.append(
+            f"Median p99 **{median.get('p99_ms')} ms** (range {median.get('p99_range_ms')})."
+        )
         lines.append("")
     report = out_dir / "bench-report.md"
     report.write_text("\n".join(lines) + "\n")

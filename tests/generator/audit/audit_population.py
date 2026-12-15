@@ -100,10 +100,7 @@ def audit(path: Path) -> Report:
 
     # Identifier formats and uniqueness.
     id_match = accounts["account_id"].map(lambda v: bool(ACCOUNT_ID_RE.match(v)))
-    seq_ok = (
-        accounts["account_id"].tolist()
-        == [f"acct_{i:06d}" for i in range(len(accounts))]
-    )
+    seq_ok = accounts["account_id"].tolist() == [f"acct_{i:06d}" for i in range(len(accounts))]
     device_problems = 0
     for idx, devices in enumerate(accounts["devices"]):
         if not 1 <= len(devices) <= 2 or len(set(devices)) != len(devices):
@@ -176,10 +173,7 @@ def audit(path: Path) -> Report:
     in_run = created >= 0
     pre_share = float(pre_existing.mean())
     bad_created = int(
-        (
-            (pre_existing & (created < -730))
-            | (in_run & (created >= int(cfg["days"])))
-        ).sum()
+        ((pre_existing & (created < -730)) | (in_run & (created >= int(cfg["days"])))).sum()
     )
     report.check(
         "created_day is either pre-existing or inside the simulation window",

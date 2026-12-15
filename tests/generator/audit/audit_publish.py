@@ -31,7 +31,7 @@ REQUIRED_SOURCE = (
     '"acks": "all"',
     "topic not empty",
     "--reset",
-    'key=key.encode()',
+    "key=key.encode()",
     "DEFAULT_PARTITIONS = 12",
 )
 

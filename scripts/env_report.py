@@ -3,6 +3,7 @@
 
 Usage: python scripts/env_report.py [--date YYYY-MM-DD] [--out DIR]
 """
+
 from __future__ import annotations
 
 import argparse

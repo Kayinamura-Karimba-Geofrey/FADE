@@ -5,6 +5,7 @@ This intentionally does not try to execute every command in the docs. It
 catches the common drift: a renamed file, a removed make target, or a link
 that only exists in the author's working tree.
 """
+
 from __future__ import annotations
 
 import re

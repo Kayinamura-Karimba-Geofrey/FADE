@@ -1,6 +1,8 @@
 module github.com/Kayinamura-Karimba-Geofrey/FADE
 
-go 1.23
+go 1.26.0
+
+toolchain go1.26.12
 
 require (
 	github.com/fsnotify/fsnotify v1.6.0

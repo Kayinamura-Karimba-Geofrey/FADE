@@ -1,0 +1,63 @@
+name: Security scans
+
+on:
+  schedule:
+    - cron: "31 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  TRIVY_IMAGE: docker.io/aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@f111f3307d8850f501ac008e886eec1fd1932a34
+        with:
+          go-version-file: go.mod
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  repository:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Audit locked dependencies and scan checked-out files for secrets
+        run: |
+          docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" fs \
+            --scanners vuln,secret --skip-dirs /src/.git --exit-code 1 /src
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Build the application images and pull infrastructure images
+        run: |
+          docker compose -f deploy/docker-compose.yml --profile infra --profile app pull --ignore-buildable
+          docker compose -f deploy/docker-compose.yml --profile infra --profile app build
+      - name: Scan the runtime images
+        shell: bash
+        run: |
+          images=$(docker compose -f deploy/docker-compose.yml --profile infra --profile app config --images | sort -u)
+          result=0
+          while IFS= read -r image; do
+            image_id=$(docker image inspect --format "{{.Id}}" "$image")
+            echo "Scanning $image"
+            docker save "$image_id" -o "$RUNNER_TEMP/fade-image.tar"
+            docker run --rm \
+              -v "$RUNNER_TEMP/fade-image.tar:/scan/image.tar:ro" \
+              -v fade-trivy-cache:/root/.cache/trivy \
+              "$TRIVY_IMAGE" image --scanners vuln --exit-code 1 --input /scan/image.tar || result=1
+            rm -f "$RUNNER_TEMP/fade-image.tar"
+          done <<< "$images"
+          exit "$result"

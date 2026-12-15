@@ -636,7 +636,9 @@ func payloadHash(ev *events.Event) string {
 		return ""
 	}
 	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
+	var encoded [sha256.Size * 2]byte
+	hex.Encode(encoded[:], sum[:])
+	return string(encoded[:])
 }
 
 func (p *Pipeline) replayCount() {

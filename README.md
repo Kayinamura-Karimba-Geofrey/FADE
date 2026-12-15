@@ -113,10 +113,10 @@ Evidence: [bench/results/2026-11-19/operations.json](bench/results/2026-11-19/op
 
 - Docker 24+ with Docker Compose v2 (`docker compose version`)
 - GNU Make
-- Go 1.23 (for `make test` / `make lint` outside Docker)
+- Go 1.26.12 (for `make test` / `make lint` outside Docker)
 - [uv](https://docs.astral.sh/uv/) 0.9+ and Python 3.12 (for Python targets)
 - Node.js 22+ and npm (for dashboard targets)
-- `staticcheck` (`go install honnef.co/go/tools/cmd/staticcheck@2024.1.1`)
+- `staticcheck` (`go install honnef.co/go/tools/cmd/staticcheck@v0.8.2`)
 
 ## Quick start
 

@@ -11,6 +11,15 @@
 | npm audit | dashboard | Not run (not invoked in this window). | Gap, not a pass. |
 | trivy / hadolint / checkov / kics / gitleaks / syft / cosign | images, Compose, secrets, SBOM, signing | Not installed. | Gap; no clean result claimed. |
 
+## Scheduled scans
+
+The Security scans workflow runs weekly and can be started manually. It checks
+reachable Go vulnerabilities with govulncheck, audits repository lockfiles and
+scans checked-out files for secrets with Trivy. It also builds and scans the
+Compose application images and scans the pinned infrastructure images.
+Findings fail the applicable scan job. The table above records the original
+release scan.
+
 ## Threat model (STRIDE summary)
 
 Components: decision-api, feature-worker, case-worker, replay-worker, ml-scorer,

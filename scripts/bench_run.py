@@ -276,6 +276,7 @@ def main() -> int:
                 "requests": reqs.get("count"),
                 "throughput_rps": round(reqs.get("rate", 0.0), 3),
                 "error_rate": failed.get("value", 0.0),
+                "degraded_rate": m.get("degraded_decisions", {}).get("value"),
                 "p50_ms": dur.get("med"),
                 "p95_ms": dur.get("p(95)"),
                 "p99_ms": dur.get("p(99)"),
@@ -330,14 +331,15 @@ def main() -> int:
         f"- dataset: {args.dataset} manifest sha256 `{record['dataset']['manifest_sha256']}`",
         f"- command: `{record['command_line']}`",
         "",
-        "| run | rps | p50 ms | p95 ms | p99 ms | p99.9 ms | errors | server p99 ms | Δ client/server |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "| run | rps | p50 ms | p95 ms | p99 ms | p99.9 ms | errors | degraded | server p99 ms | Δ client/server |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     ]
     for r in runs:
         md.append(
             f"| {r['run']} | {r['k6']['throughput_rps']} | {r['k6']['p50_ms']} | {r['k6']['p95_ms']} | "
             f"{r['k6']['p99_ms']} | {r['k6']['p999_ms']} | {r['k6']['error_rate']} | "
-            f"{r['server']['http'].get('p99')} | {r['k6_vs_server_p99_delta_pct']}% |"
+            f"{r['k6']['degraded_rate']} | {r['server']['http'].get('p99')} | "
+            f"{r['k6_vs_server_p99_delta_pct']}% |"
         )
     md += ["", f"Median p99: {record['median']['p99_ms']} ms "
                f"(range {record['median']['p99_range_ms']})"]

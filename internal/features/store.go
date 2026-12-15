@@ -85,8 +85,6 @@ func NewStoreWithNamespace(client redis.Cmdable, cfg config.Features, lateTolera
 // Namespace returns the key prefix (empty for production).
 func (s *Store) Namespace() string { return s.prefix }
 
-func (s *Store) key(base string) string { return s.prefix + base }
-
 func validNamespace(ns string) bool {
 	if len(ns) > 180 {
 		return false
@@ -138,6 +136,8 @@ type Raw struct {
 	AgentIn24   int64 `json:"agent_in24"`
 	AgentOut24  int64 `json:"agent_out24"`
 	AgentNet    int64 `json:"agent_net"`
+	CycleLength int64 `json:"cycle_len"`
+	CycleUS     int64 `json:"cycle_us"`
 	WatermarkMS int64 `json:"watermark_ms"`
 	SIMChanged  int64 `json:"sim_changed"`
 }
@@ -167,14 +167,8 @@ func (s *Store) Compute(ctx context.Context, ev *events.Event) (FeatureVector, S
 
 	vector := s.buildVector(ev, raw)
 	if ev.TxnType == events.P2PSend || ev.TxnType == events.BankTransfer {
-		late := raw.WatermarkMS > 0 && ev.EventTimeMS < raw.WatermarkMS
-		start = time.Now()
-		length, err := s.cycleLength(ctx, ev.Sender.AccountID, ev.Recipient.AccountID, ev.EventTimeMS, late)
-		s.hooks.cycle(time.Since(start))
-		if err != nil {
-			return FeatureVector{}, "", err
-		}
-		vector.CycleLen2To4 = int64(length)
+		vector.CycleLen2To4 = raw.CycleLength
+		s.hooks.cycle(time.Duration(raw.CycleUS) * time.Microsecond)
 	}
 	return vector, StatusOK, nil
 }
@@ -352,6 +346,12 @@ func (s *Store) scriptInput(ev *events.Event) []byte {
 		DeviceRetentionMS:       int64(cfg.Retention.DeviceTTLS) * 1000,
 		EdgeRetentionMS:         int64(cfg.Retention.EdgeTTLS) * 1000,
 		RecipSendersRetentionMS: int64(cfg.Retention.DeviceTTLS) * 1000,
+		CycleWindowMS:           int64(cfg.Windows.Cycle24hS) * 1000,
+		CycleHops:               cfg.Cycle.MaxHops,
+		CycleNeighbors:          cfg.Cycle.MaxNeighbors,
+		CycleVisited:            cfg.Cycle.MaxVisited,
+		CycleBudgetMS:           cfg.Cycle.TimeBudgetMS,
+		CycleCacheS:             cfg.Cycle.CacheTTLS,
 		Namespace:               s.prefix,
 	}
 	payload, err := json.Marshal(p)
@@ -406,6 +406,12 @@ type scriptPayload struct {
 	DeviceRetentionMS       int64    `json:"device_retention_ms"`
 	EdgeRetentionMS         int64    `json:"edge_retention_ms"`
 	RecipSendersRetentionMS int64    `json:"recip_senders_retention_ms"`
+	CycleWindowMS           int64    `json:"cycle_window_ms"`
+	CycleHops               int      `json:"cycle_hops"`
+	CycleNeighbors          int      `json:"cycle_neighbors"`
+	CycleVisited            int      `json:"cycle_visited"`
+	CycleBudgetMS           int      `json:"cycle_budget_ms"`
+	CycleCacheS             int      `json:"cycle_cache_s"`
 	Namespace               string   `json:"namespace,omitempty"`
 }
 
@@ -464,6 +470,7 @@ func decodeRawJSON(data []byte) (Raw, Status, error) {
 		LastInboundMS: toInt(w.LastInboundMS), LastCashoutMS: toInt(w.LastCashoutMS),
 		In1h: toInt(w.In1h), Out1h: toInt(w.Out1h),
 		AgentIn24: toInt(w.AgentIn24), AgentOut24: toInt(w.AgentOut24), AgentNet: toInt(w.AgentNet),
+		CycleLength: toInt(w.CycleLength), CycleUS: toInt(w.CycleUS),
 		WatermarkMS: toInt(w.WatermarkMS), SIMChanged: toInt(w.SIMChanged),
 	}
 	switch Status(r.Status) {
@@ -512,6 +519,8 @@ type rawWire struct {
 	AgentIn24     json.Number `json:"agent_in24"`
 	AgentOut24    json.Number `json:"agent_out24"`
 	AgentNet      json.Number `json:"agent_net"`
+	CycleLength   json.Number `json:"cycle_len"`
+	CycleUS       json.Number `json:"cycle_us"`
 	WatermarkMS   json.Number `json:"watermark_ms"`
 	SIMChanged    json.Number `json:"sim_changed"`
 }

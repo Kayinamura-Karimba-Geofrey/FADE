@@ -78,6 +78,57 @@ local function n(v) return tonumber(v) or 0 end
 
 local function fmt(v) return string.format('%.0f', v or 0) end
 
+-- Search backwards from recipient to sender. The sender terminates the search,
+-- so writing its new outgoing edge has no effect on the result.
+local function micros()
+  local ts = redis.call('TIME')
+  return tonumber(ts[1]) * 1000000 + tonumber(ts[2])
+end
+
+local function findCycle(deadline)
+  local frontier = {recipientID}
+  local visited = {[recipientID] = true, [senderID] = true}
+  local count = 2
+  local minScore = '(' .. fmt(t - a.cycle_window_ms)
+  local maxScore = fmt(t)
+  for hop = 1, a.cycle_hops do
+    if #frontier == 0 then break end
+    local nextLevel = {}
+    for _, node in ipairs(frontier) do
+      if micros() > deadline then return 0 end
+      local edges = redis.call('ZRANGEBYSCORE', ns .. 'g:out:' .. node,
+        minScore, maxScore, 'LIMIT', 0, a.cycle_neighbors)
+      for _, neighbour in ipairs(edges) do
+        if neighbour == senderID then return hop + 1 end
+        if hop < a.cycle_hops and not visited[neighbour] then
+          count = count + 1
+          if count > a.cycle_visited then return 0 end
+          visited[neighbour] = true
+          nextLevel[#nextLevel + 1] = neighbour
+        end
+      end
+    end
+    frontier = nextLevel
+  end
+  return 0
+end
+
+local function cycleResult(watermark)
+  if senderID == '' or recipientID == '' or senderID == recipientID or
+      (txnType ~= 'P2P_SEND' and txnType ~= 'BANK_TRANSFER') then
+    return 0, 0, nil
+  end
+  local start = micros()
+  local cacheKey
+  if t >= watermark and a.cycle_cache_s > 0 then
+    cacheKey = ns .. 'cyc:' .. senderID .. ':' .. recipientID
+    local cached = tonumber(redis.call('GET', cacheKey))
+    if cached then return cached, micros() - start, nil end
+  end
+  local length = findCycle(micros() + a.cycle_budget_ms * 1000)
+  return length, micros() - start, cacheKey
+end
+
 local function parseSnapshot(member)
   local id, dev, blat, blon, bsim, simchg, cash =
     string.match(member, '^([^|]+)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)|([^|]*)$')
@@ -200,6 +251,7 @@ if watermark > 0 and t < watermark - lateTolMS then
   return cjson.encode({status='late', watermark_ms=watermark})
 end
 if t > watermark then watermark = t end
+local cycleLength, cycleUS, cycleCacheKey = cycleResult(watermark)
 
 local base = priorSnapshot(histKey)
 local recipBase = priorSnapshot(recipHistKey)
@@ -450,11 +502,15 @@ if agentID ~= '' then
   redis.call('EXPIRE', agentHrKey, agentHourTTLS)
 end
 
+if cycleCacheKey then
+  redis.call('SET', cycleCacheKey, cycleLength, 'EX', a.cycle_cache_s)
+end
+
 -- 5. Acknowledge only after every mutation succeeded.
 redis.call('SET', dedupe, '1', 'EX', dedupeTTLS)
 
 return cjson.encode({
-  status='ok', capped=capped,
+  status='ok', capped=capped, cycle_len=cycleLength, cycle_us=cycleUS,
   vel1m=vel1m, vel10m=vel10m, vel1h=vel1h, amt10m=amt10m, amt24h=amt24h,
   distinct_recip=distinctRecip, recip_present=recipPresent, small_run=smallRun,
   daily_count=dailyCount, daily_sum=dailySum, daily_sumsq=dailySumsq,

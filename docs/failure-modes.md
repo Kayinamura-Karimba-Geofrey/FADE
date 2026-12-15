@@ -10,7 +10,7 @@ this page is a readable summary, not a second source of truth.
 | C2 | Redis +50 ms latency | feature timeout budget triggers fail policy; recovers | PASS. Requests returned 200 while stalled and recovered. |
 | C3 | Redis restart with AOF | state recovered; counters continue | PASS. Status 200 before and after; state recovered. |
 | C4 | ML scorer killed | circuit breaker, DEGRADED, recovery | PASS. `/readyz` reported `DEGRADED` during the outage and `OK` after recovery. |
-| C5 | Postgres killed 2 min | decisions unaffected, spool grows and drains | PASS. Decisions unaffected; spool drained; all probed requests returned 200. |
+| C5 | PostgreSQL outage | the API accepts a decision, spools it, and restores that exact decision | The archived probe confirmed HTTP 200. The updated harness also checks the spool and the restored PostgreSQL row. |
 | C6 | Postgres slow commits | persister backpressure, no response-latency impact | PASS. Responses unaffected at 200; backpressure visible in persister logs. |
 | C7 | Redpanda down 5 min | sync API unaffected; consumers resume | PASS. Sync API returned 200 throughout. |
 | C8 | Network partition (iptables DROP) | timeouts honored, no goroutine pile-up | **NOT_RUN.** `iptables` needs `CAP_NET_ADMIN` on the host. |
@@ -27,3 +27,18 @@ this page is a readable summary, not a second source of truth.
 replays raw events into Redis idempotently (the dedupe key is written inside
 the same Lua aggregate). Verified by `TestFeaturesBackfillIsIdempotent`
 (40 events, two passes, byte-identical feature state).
+
+## Backup and restore
+
+`make backup` captures a PostgreSQL dump and a Redis snapshot with checksums.
+`make restore-drill` verifies the checksums, restores PostgreSQL into a unique
+scratch database, and opens the Redis snapshot in a network-isolated container.
+The drill checks that the database tables can be read and counts the restored
+Redis keys. It removes the scratch database and container when it finishes.
+The report records recovery time and uses backup age at the start of the drill
+as the recovery-point estimate. Use `OPERATIONS_REPORT` to redirect the report.
+
+The updated chaos harness can disconnect Redis from the Compose network and
+check decision recovery after reconnecting it. Unit tests also exercise an
+actual `ENOSPC` spool write and the event validator at ±5 minutes of ingest
+clock skew. The historical chaos table above records only the original runs.

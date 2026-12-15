@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -411,5 +412,18 @@ func TestAsyncPersisterDrainsRotatedSegmentFirst(t *testing.T) {
 	if len(store.batches) != 2 || store.batches[0][0].Decision.DecisionID != "dec_old" ||
 		store.batches[1][0].Decision.DecisionID != "dec_new" || persister.spoolSize() != 0 {
 		t.Fatal("expected both segments to drain in order")
+	}
+}
+
+func TestSpoolReportsDiskFull(t *testing.T) {
+	if _, err := os.Stat("/dev/full"); err != nil {
+		t.Skip("requires /dev/full")
+	}
+	persister := NewAsyncPersister(&captureWriter{}, nil, t.TempDir(), quietLogger(), nil)
+	if err := os.Symlink("/dev/full", persister.spoolPath()); err != nil {
+		t.Fatal(err)
+	}
+	if err := persister.spool([]*StoredDecision{storedDecision("dec_full")}); !errors.Is(err, syscall.ENOSPC) {
+		t.Fatalf("spool error = %v, want ENOSPC", err)
 	}
 }

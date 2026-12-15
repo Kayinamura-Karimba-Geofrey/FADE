@@ -59,8 +59,8 @@ Evidence: [bench/results/2026-11-19/chaos.json](bench/results/2026-11-19/chaos.j
 
 ### Operations
 
-- Backup/restore drill: **FAIL**, RPO n/a min (target ≤ 15), RTO n/a min (target ≤ 30).
-- Upgrade from v0.8.0 data: **FAIL**; zero-downtime rolling upgrade: **FAIL**.
+- PostgreSQL restore drill: **PASS**, RPO 4 min (target ≤ 15), RTO 0.73 min (target ≤ 30).
+- Upgrade from v0.8.0 data: **NOT_RUN**. Zero-downtime rolling upgrade: **NOT_RUN**.
 - Scaling: not exercised: single decision-api replica.
 
 Evidence: [bench/results/2026-11-19/operations.json](bench/results/2026-11-19/operations.json).

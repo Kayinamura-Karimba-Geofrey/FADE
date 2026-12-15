@@ -175,14 +175,28 @@ def operations_block() -> list[str]:
     source, data = load_latest("operations.json")
     if not data:
         return []
-    rpo = data.get("backup_restore", {})
+    restore = data.get("backup_restore", data)
+
+    def status(entry: dict) -> str:
+        if entry.get("status") in {"PASS", "FAIL", "NOT_RUN"}:
+            return entry["status"]
+        if entry.get("passed"):
+            return "PASS"
+        if entry.get("note", "").lower().startswith("not run") or "passed" not in entry:
+            return "NOT_RUN"
+        return "FAIL"
+
+    label = (
+        "Backup/restore drill" if "restored_redis_keys" in restore else "PostgreSQL restore drill"
+    )
     return [
         "### Operations",
         "",
-        f"- Backup/restore drill: **{'PASS' if rpo.get('passed') else 'FAIL'}**, "
-        f"RPO {rpo.get('rpo_minutes', 'n/a')} min (target ≤ 15), RTO {rpo.get('rto_minutes', 'n/a')} min (target ≤ 30).",
-        f"- Upgrade from v0.8.0 data: **{'PASS' if data.get('upgrade', {}).get('passed') else 'FAIL'}**; "
-        f"zero-downtime rolling upgrade: **{'PASS' if data.get('rolling_upgrade', {}).get('passed') else 'FAIL'}**.",
+        f"- {label}: **{status(restore)}**, "
+        f"RPO {restore.get('rpo_minutes', 'n/a')} min (target ≤ 15), "
+        f"RTO {restore.get('rto_minutes', 'n/a')} min (target ≤ 30).",
+        f"- Upgrade from v0.8.0 data: **{status(data.get('upgrade', {}))}**. "
+        f"Zero-downtime rolling upgrade: **{status(data.get('rolling_upgrade', {}))}**.",
         f"- Scaling: {data.get('scaling', {}).get('summary', 'n/a')}.",
         "",
         f"Evidence: [{source}]({source}).",

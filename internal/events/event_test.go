@@ -47,6 +47,20 @@ func TestParseValidEvent(t *testing.T) {
 	}
 }
 
+func TestParseFiveMinuteClockSkew(t *testing.T) {
+	raw := goldenEventJSON()
+	eventTime := time.UnixMilli(1767258391575)
+	for _, offset := range []time.Duration{-5 * time.Minute, 5 * time.Minute} {
+		event, err := Parse(raw, eventTime.Add(offset))
+		if err != nil || event.EventTimeMS != eventTime.UnixMilli() {
+			t.Fatalf("clock offset %s: event = %v, error = %v", offset, event, err)
+		}
+	}
+	if _, err := Parse(raw, eventTime.Add(-5*time.Minute-time.Millisecond)); err == nil || err.Reason != ReasonFromFuture {
+		t.Fatalf("event outside the future tolerance: %v", err)
+	}
+}
+
 func TestParseRejectsUnknownField(t *testing.T) {
 	raw := strings.Replace(string(goldenEventJSON()), `"channel":"USSD"`, `"channel":"USSD","label":"FRAUD"`, 1)
 	_, err := Parse([]byte(raw), time.Time{})

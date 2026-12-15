@@ -188,8 +188,36 @@ else
   record C7 FAIL "codes=$CODE_RP/$CODE_RP_AFTER"
 fi
 
-# ---------------------------------------------------------------- C8 (no root for iptables)
-record C8 NOT_RUN "iptables DROP needs CAP_NET_ADMIN on the host; not permitted in this environment"
+# ---------------------------------------------------------------- C8
+redis_partition() (
+  local code after degraded=unknown recovered=unknown
+  if ! docker network disconnect fade fade-redis-1; then
+    record C8 NOT_RUN "could not disconnect Redis from the Compose network"
+    return
+  fi
+  trap 'docker network connect --alias redis fade fade-redis-1 >/dev/null 2>&1 || true' EXIT
+  code=$(decide acct_900010)
+  degraded=$(python3 -c 'import json; print(json.load(open("/tmp/chaos-decide.json")).get("degraded"))' 2>/dev/null)
+  if ! docker network connect --alias redis fade fade-redis-1; then
+    record C8 FAIL "could not reconnect Redis"
+    return
+  fi
+  trap - EXIT
+  for _ in $(seq 1 10); do
+    after=$(decide acct_900011)
+    recovered=$(python3 -c 'import json; print(json.load(open("/tmp/chaos-decide.json")).get("degraded"))' 2>/dev/null)
+    if [ "$after" = "200" ] && [ "$recovered" = "False" ]; then
+      break
+    fi
+    sleep 1
+  done
+  if [ "$code" = "200" ] && [ "$degraded" = "True" ] && [ "$recovered" = "False" ]; then
+    record C8 PASS "Redis network isolated, API degraded, API recovered after reconnection"
+  else
+    record C8 FAIL "status=$code degraded=$degraded after=$after after_degraded=$recovered"
+  fi
+)
+redis_partition
 
 # ---------------------------------------------------------------- C9 (no root for loopback)
 record C9 NOT_RUN "filling a spool volume needs a loopback mount (root); not permitted"

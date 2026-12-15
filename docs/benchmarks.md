@@ -105,8 +105,25 @@ The December replay scored 114,273 events across two days at about 251 events/s.
 It reported March 2 as the holdout window after one day of feature warm-up.
 Combined recall was 80.1% at 1.46% FPR, with 31.2% recall under the corrected
 1% FPR constraint and +3.4 points of operating-point recall over rules alone.
-The model-weighted comparison still enforced rule floors. The new model-only
-configuration requires a separate run. [December holdout evidence](../bench/results/2026-12-15/detection.json).
+The archived model-weighted comparison still enforced rule floors.
+[Original December holdout results](../bench/results/2026-12-15/detection.json).
+
+The December 15 rerun used the same two-day window and added a standalone ML
+baseline with rule enforcement disabled. It scored 114,273 events and averaged
+233 processed events/s across dataset scanning and warm-up. Metrics below
+cover 56,311 March 2 holdout events, including 266 fraud events.
+
+| config | operating recall | operating FPR | recall at ≤1% FPR | FPR at that cutoff |
+| --- | ---: | ---: | ---: | ---: |
+| rules-only | 76.7% | 1.46% | 4.9% | 0.00% |
+| combined | 80.1% | 1.46% | 31.2% | 0.00% |
+| ML-only | 51.1% | 1.36% | 47.7% | 0.06% |
+
+The combined configuration missed the 85% constrained-recall target, the
+1% operating FPR target, and the +10-point lift target. It retained a +3.4-point
+lift over rules alone at the operating threshold. Its worst-segment FPR ratio
+was 3.14× against a 2× target.
+[Holdout rerun results](../bench/results/2026-12-15-rerun/detection.json).
 
 ## Failure-mode and chaos runs
 

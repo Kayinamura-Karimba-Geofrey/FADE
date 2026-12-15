@@ -7,9 +7,10 @@
 2. **Detection targets missed in the measured window.** The partial one-day
    replay gives 88.9% recall at 1.34% FPR. The previously reported 70.5% recall
    had 1.29% FPR because scores tied at the cutoff were counted as alerts. The
-   December holdout reached 31.2% recall under the corrected 1% FPR constraint,
-   against an 85% target. The two-day replay averaged about 251 events/s. The
-   full 90-day replay is still outstanding.
+   December holdout rerun reached 31.2% combined recall under the corrected 1%
+   FPR constraint, against an 85% target. Standalone ML reached 47.7% recall
+   under the same constraint. The two-day rerun averaged about 233 events/s.
+   The full 90-day replay is still outstanding.
 3. **C8, C9, C11 not run.** Network partition, disk-full and clock-skew tests
    need host privileges (`CAP_NET_ADMIN`, loopback mount, clock change) that
    this environment does not grant. They are reported as NOT_RUN, not PASS.

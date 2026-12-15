@@ -36,7 +36,7 @@ Median of the recorded runs per scenario (see each evidence file for the full 3-
 | STRUCTURING | 91 | 100.0% (CI 95.9%–100.0%) |
 | VELOCITY | 112 | 75.0% (CI 66.2%–82.1%) |
 
-Dataset: `data/eval` hash `39c99434f3d24b5c…`, window 1.00 days. Evidence: [bench/results/2026-12-15/detection.json](bench/results/2026-12-15/detection.json).
+Dataset: `data/eval` hash `39c99434f3d24b5c…`, window 1.00 days. Evidence: [bench/results/2026-12-15-rerun/detection.json](bench/results/2026-12-15-rerun/detection.json).
 
 ### Failure-mode verification
 

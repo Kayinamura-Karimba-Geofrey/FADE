@@ -1,4 +1,10 @@
-from scripts.detection_report import recall_at_fpr
+import json
+import sys
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+
+from scripts.detection_report import main, recall_at_fpr
 
 
 def test_recall_at_fpr_excludes_ties_at_unaffordable_cutoff():
@@ -19,3 +25,31 @@ def test_recall_at_fpr_requires_both_classes():
     result = recall_at_fpr([], [20, 45])
     assert result["threshold"] is None
     assert result["fpr"] is None
+
+
+def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
+    decisions = tmp_path / "decisions.parquet"
+    report = tmp_path / "detection.json"
+    pq.write_table(
+        pa.table(
+            {
+                "config_label": ["baseline", "baseline", "combined", "combined"],
+                "event_id": ["fraud", "legit", "fraud", "legit"],
+                "label": ["FRAUD", "LEGIT"] * 2,
+                "scenario": ["VELOCITY", ""] * 2,
+                "segment": ["urban"] * 4,
+                "decision": ["ALLOW", "ALLOW", "HOLD", "HOLD"],
+                "risk": [0, 0, 80, 80],
+                "event_time_ms": [1000, 2000] * 2,
+            }
+        ),
+        decisions,
+    )
+    monkeypatch.setattr(
+        sys, "argv", ["detection_report.py", "--decisions", str(decisions), "--out", str(report)]
+    )
+
+    assert main() == 0
+    result = json.loads(report.read_text())
+    assert result["mcnemar_baseline_vs_combined"]["combined_only"] == 1
+    assert result["configs"]["combined"]["fp"] == 1

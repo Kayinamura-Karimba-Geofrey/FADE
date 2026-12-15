@@ -23,6 +23,8 @@ import argparse
 import hashlib
 import json
 import math
+import shlex
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -147,7 +149,7 @@ def main() -> int:
         fp = int((alert & (rows.label == "LEGIT")).sum())
         fn = len(fraud) - tp
         tn = len(legit) - fp
-        alerts_by_config[name] = dict(zip(rows.event_id, alert, strict=False))
+        alerts_by_config[name] = dict(zip(fraud.event_id, alert.loc[fraud.index], strict=True))
         configs[name] = {
             "events": len(rows),
             "fraud_events": len(fraud),
@@ -222,7 +224,7 @@ def main() -> int:
         },
         "operating_point": "decision != ALLOW (STEP_UP, HOLD or BLOCK)",
         "decisions_sha256": decisions_hash,
-        "command": "python3 scripts/detection_report.py --decisions <replay>/decisions.parquet --dataset data/eval --out bench/results/2026-11-19/detection.json",
+        "command": shlex.join(["python3", *sys.argv]),
         "configs": configs,
         "lift_over_rules_only": lift,
         "fairness": {

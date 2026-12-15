@@ -229,13 +229,19 @@ type Store interface {
 	RuleMetrics(ctx context.Context, window time.Duration) (*RuleMetricResult, error)
 }
 
-// DecisionSink accepts decisions off the hot path.
+// DecisionSink reserves capacity before decisioning changes feature state.
 type DecisionSink interface {
-	Enqueue(d *StoredDecision)
+	// Each successful reservation must be finished exactly once.
+	Reserve() bool
+	// Finish queues the decision, or releases the reservation when d is nil.
+	Finish(d *StoredDecision)
 }
 
 // DiscardSink drops decisions (tests, replay).
 type DiscardSink struct{}
 
-// Enqueue implements DecisionSink.
-func (DiscardSink) Enqueue(*StoredDecision) {}
+// Reserve implements DecisionSink.
+func (DiscardSink) Reserve() bool { return true }
+
+// Finish implements DecisionSink.
+func (DiscardSink) Finish(*StoredDecision) {}

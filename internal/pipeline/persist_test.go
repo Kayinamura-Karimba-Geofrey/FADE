@@ -1,6 +1,7 @@
 package pipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -16,14 +17,16 @@ import (
 )
 
 type captureWriter struct {
-	mu      sync.Mutex
-	batches [][]*StoredDecision
-	err     error
+	mu       sync.Mutex
+	batches  [][]*StoredDecision
+	err      error
+	attempts int
 }
 
 func (c *captureWriter) WriteDecisions(_ context.Context, batch []*StoredDecision) error {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.attempts++
 	if c.err != nil {
 		return c.err
 	}
@@ -99,13 +102,21 @@ func quietLogger() *slog.Logger {
 	return slog.New(slog.NewTextHandler(io.Discard, nil))
 }
 
+func submitDecision(t *testing.T, a *AsyncPersister, decision *StoredDecision) {
+	t.Helper()
+	if !a.Reserve() {
+		t.Fatal("no persistence capacity")
+	}
+	a.Finish(decision)
+}
+
 func TestAsyncPersisterWritesBatchesAndPublishes(t *testing.T) {
 	store := &captureWriter{}
 	pub := &fakePublisher{}
 	a := NewAsyncPersister(store, pub, "", quietLogger(), nil)
 	a.Start(context.Background())
-	a.Enqueue(storedDecision("dec_1"))
-	a.Enqueue(storedDecision("dec_2"))
+	submitDecision(t, a, storedDecision("dec_1"))
+	submitDecision(t, a, storedDecision("dec_2"))
 	a.Close()
 	if got := store.count(); got != 2 {
 		t.Fatalf("stored=%d", got)
@@ -120,7 +131,7 @@ func TestAsyncPersisterSpoolsThenDrains(t *testing.T) {
 	store := &captureWriter{err: errors.New("postgres down")}
 	a := NewAsyncPersister(store, nil, dir, quietLogger(), nil)
 	a.Start(context.Background())
-	a.Enqueue(storedDecision("dec_spool"))
+	submitDecision(t, a, storedDecision("dec_spool"))
 	path := filepath.Join(dir, spoolFile)
 	waitFor(t, "spool file", func() bool {
 		st, err := os.Stat(path)
@@ -133,7 +144,7 @@ func TestAsyncPersisterSpoolsThenDrains(t *testing.T) {
 	store.setErr(nil)
 	b := NewAsyncPersister(store, &fakePublisher{err: errors.New("kafka down")}, dir, quietLogger(), nil)
 	b.Start(context.Background())
-	b.Enqueue(storedDecision("dec_live"))
+	submitDecision(t, b, storedDecision("dec_live"))
 	waitFor(t, "drained spool", func() bool {
 		_, err := os.Stat(path)
 		return errors.Is(err, os.ErrNotExist) && store.count() >= 2
@@ -145,7 +156,7 @@ func TestAsyncPersisterPublisherAndNilStore(t *testing.T) {
 	pub := &fakePublisher{err: errors.New("kafka down")}
 	a := NewAsyncPersister(nil, pub, "", quietLogger(), nil)
 	a.Start(context.Background())
-	a.Enqueue(storedDecision("dec_drop"))
+	submitDecision(t, a, storedDecision("dec_drop"))
 	a.Close()
 	if pub.count != 0 {
 		t.Fatal("failed publish must not count")
@@ -154,6 +165,10 @@ func TestAsyncPersisterPublisherAndNilStore(t *testing.T) {
 
 func TestStoredDecisionJSONRoundTrip(t *testing.T) {
 	in := storedDecision("dec_json")
+	in.Decision.SnapshotID = "snapshot-1"
+	in.Decision.Provenance.RuleSetHash = "rule-set-hash"
+	in.Decision.ExplainSchemaVersion = 2
+	in.Decision.InputEvent = json.RawMessage(`{"event_id":"test"}`)
 	raw, err := json.Marshal(in)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +180,10 @@ func TestStoredDecisionJSONRoundTrip(t *testing.T) {
 	if out.Decision == nil || out.Decision.DecisionID != "dec_json" || out.AccountID != in.AccountID ||
 		out.RecipientID != in.RecipientID || out.Amount != in.Amount || out.TxnType != in.TxnType ||
 		out.LatencyUS != in.LatencyUS || !out.EventTime.Equal(in.EventTime) ||
-		out.Decision.AccountID != in.AccountID {
+		out.Decision.AccountID != in.AccountID || out.Decision.SnapshotID != in.Decision.SnapshotID ||
+		out.Decision.Provenance.RuleSetHash != in.Decision.Provenance.RuleSetHash ||
+		out.Decision.ExplainSchemaVersion != in.Decision.ExplainSchemaVersion ||
+		!bytes.Equal(out.Decision.InputEvent, in.Decision.InputEvent) {
 		t.Fatalf("roundtrip=%+v decision=%+v", out, out.Decision)
 	}
 	if err := json.Unmarshal([]byte(`{`), &out); err == nil {
@@ -334,5 +352,64 @@ func TestMemoryIdempotencyLifecycle(t *testing.T) {
 	}
 	if err := m.Complete(ctx, "orphan", "other", []byte("x"), time.Hour); !errors.Is(err, ErrIdempotencyConflict) {
 		t.Fatalf("complete conflict err=%v", err)
+	}
+}
+
+func TestAsyncPersisterRetriesWhenDiskAndDatabaseAreUnavailable(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "spool")
+	if err := os.WriteFile(dir, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	store := &captureWriter{err: errors.New("postgres down")}
+	persister := NewAsyncPersister(store, nil, dir, quietLogger(), nil)
+	persister.queue = make(chan *StoredDecision, 1)
+	persister.slots = make(chan struct{}, 1)
+	persister.Start(context.Background())
+	defer persister.Close()
+
+	submitDecision(t, persister, storedDecision("dec_retry"))
+	waitFor(t, "failed database write", func() bool {
+		store.mu.Lock()
+		defer store.mu.Unlock()
+		return store.attempts > 0
+	})
+	submitDecision(t, persister, storedDecision("dec_queued"))
+	if persister.Reserve() {
+		t.Fatal("a full queue must reject new work")
+	}
+
+	if err := os.Remove(dir); err != nil {
+		t.Fatal(err)
+	}
+	waitFor(t, "retry spooled", func() bool {
+		raw, err := os.ReadFile(filepath.Join(dir, spoolFile))
+		return err == nil && bytes.Contains(raw, []byte("dec_retry")) &&
+			bytes.Contains(raw, []byte("dec_queued"))
+	})
+	store.setErr(nil)
+	waitFor(t, "both decisions recovered", func() bool { return store.count() == 2 })
+}
+
+func TestAsyncPersisterDrainsRotatedSegmentFirst(t *testing.T) {
+	dir := t.TempDir()
+	store := &captureWriter{}
+	persister := NewAsyncPersister(store, nil, dir, quietLogger(), nil)
+	for _, segment := range []struct{ suffix, id string }{
+		{".1", "dec_old"}, {"", "dec_new"},
+	} {
+		data, err := json.Marshal(storedDecision(segment.id))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(persister.spoolPath()+segment.suffix, data, 0o640); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := persister.drainSpool(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.batches) != 2 || store.batches[0][0].Decision.DecisionID != "dec_old" ||
+		store.batches[1][0].Decision.DecisionID != "dec_new" || persister.spoolSize() != 0 {
+		t.Fatal("expected both segments to drain in order")
 	}
 }

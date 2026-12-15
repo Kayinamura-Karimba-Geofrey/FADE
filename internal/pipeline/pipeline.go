@@ -125,6 +125,21 @@ func (p *Pipeline) Decide(ctx context.Context, ev *events.Event, opts Options) (
 		defer cancel()
 	}
 
+	if !p.sink.Reserve() {
+		if p.metrics != nil {
+			p.metrics.Shed.Inc()
+		}
+		return nil, ErrShed
+	}
+	var persist bool
+	defer func() {
+		if persist && out != nil {
+			p.sink.Finish(out.ToStored())
+		} else {
+			p.sink.Finish(nil)
+		}
+	}()
+
 	defer func() {
 		if rec := recover(); rec != nil {
 			id := ""
@@ -134,6 +149,7 @@ func (p *Pipeline) Decide(ctx context.Context, ev *events.Event, opts Options) (
 			p.logger.Error("decision panic recovered", "panic", rec, "event_id", id)
 			if ev != nil {
 				out = p.degraded(ctx, ev, CauseRulePanic, opts, rules.EmptyRuleSet())
+				persist = true
 			} else {
 				out = nil
 			}
@@ -239,7 +255,7 @@ func (p *Pipeline) Decide(ctx context.Context, ev *events.Event, opts Options) (
 	if redisDown {
 		dec := p.degraded(ctx, ev, CauseRedis, opts, p.currentRuleSet())
 		complete(dec)
-		p.sink.Enqueue(dec.ToStored())
+		persist = true
 		return dec, nil
 	}
 
@@ -255,7 +271,7 @@ func (p *Pipeline) Decide(ctx context.Context, ev *events.Event, opts Options) (
 		}
 		dec := p.degraded(ctx, ev, cause, opts, p.currentRuleSet())
 		complete(dec)
-		p.sink.Enqueue(dec.ToStored())
+		persist = true
 		return dec, nil
 	}
 	switch status {
@@ -280,7 +296,7 @@ func (p *Pipeline) Decide(ctx context.Context, ev *events.Event, opts Options) (
 		dec.InputEvent = raw
 	}
 	complete(dec)
-	p.sink.Enqueue(dec.ToStored())
+	persist = true
 	return dec, nil
 }
 

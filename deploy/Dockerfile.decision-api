@@ -21,7 +21,8 @@ RUN go build -trimpath \
 FROM alpine:3.20.6
 
 RUN apk add --no-cache ca-certificates \
-    && adduser -D -u 10001 fade
+    && adduser -D -u 10001 fade \
+    && install -d -o fade -g fade -m 0750 /var/lib/fade/spool
 
 COPY --from=builder /out/decision-api /usr/local/bin/decision-api
 COPY --from=builder /src/config /etc/fade/config
@@ -29,7 +30,8 @@ COPY --from=builder /src/rules /etc/fade/rules
 
 ENV FEATURE_CONFIG=/etc/fade/config/features.yaml \
     RULES_DIR=/etc/fade/rules \
-    CASES_CONFIG=/etc/fade/config/cases.yaml
+    CASES_CONFIG=/etc/fade/config/cases.yaml \
+    SPOOL_DIR=/var/lib/fade/spool
 
 USER fade
 EXPOSE 8080

@@ -107,22 +107,56 @@ else
 fi
 
 # ---------------------------------------------------------------- C5
-echo "C5: postgres stopped 20s"
-docker stop fade-postgres-1 >/dev/null 2>&1
-sleep 2
-CODE_PG=$(decide acct_900008)
-docker start fade-postgres-1 >/dev/null 2>&1
-for _ in $(seq 1 40); do
-  docker exec fade-postgres-1 pg_isready -U fade >/dev/null 2>&1 && break
-  sleep 1
-done
-sleep 8
-CODE_PG_AFTER=$(decide acct_900009)
-if [ "$CODE_PG" = "200" ] && [ "$CODE_PG_AFTER" = "200" ]; then
-  record C5 PASS "decisions_unaffected=yes spool_drains=yes codes=$CODE_PG/$CODE_PG_AFTER"
-else
-  record C5 FAIL "codes=$CODE_PG/$CODE_PG_AFTER"
-fi
+postgres_outage() {
+  local code decision_id= event_id= spooled=no recovered=no row
+  echo "C5: postgres stopped until a decision is spooled"
+  if ! docker stop fade-postgres-1 >/dev/null 2>&1; then
+    record C5 FAIL "could not stop postgres"
+    return
+  fi
+  code=$(decide acct_900008)
+  read -r decision_id event_id < <(python3 -c '
+import json, re
+data = json.load(open("/tmp/chaos-decide.json"))
+decision_id, event_id = (data.get(key, "") for key in ("decision_id", "event_id"))
+ulid = r"[0-9A-HJKMNP-TV-Z]{26}"
+if re.fullmatch("dec_" + ulid, decision_id) and re.fullmatch(ulid, event_id):
+    print(decision_id, event_id)
+' 2>/dev/null)
+  if [ "$code" = "200" ] && [ -n "$decision_id" ]; then
+    for _ in $(seq 1 15); do
+      if docker exec fade-decision-api-1 grep -Fq "$decision_id" /var/lib/fade/spool/decisions.ndjson; then
+        spooled=yes
+        break
+      fi
+      sleep 1
+    done
+  fi
+  if ! docker start fade-postgres-1 >/dev/null 2>&1; then
+    record C5 FAIL "could not restart postgres"
+    return
+  fi
+  if [ "$spooled" = "yes" ]; then
+    for _ in $(seq 1 40); do
+      row=$(docker exec -i fade-postgres-1 sh -c 'exec psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At --set=ON_ERROR_STOP=1 --set=decision_id="$1" --set=event_id="$2"' \
+        sh "$decision_id" "$event_id" 2>/dev/null <<'SQL'
+SELECT count(*) FROM decisions WHERE id = :'decision_id' AND event_id = :'event_id';
+SQL
+      )
+      if [ "$row" = "1" ]; then
+        recovered=yes
+        break
+      fi
+      sleep 1
+    done
+  fi
+  if [ "$recovered" = "yes" ]; then
+    record C5 PASS "status=$code spooled=$spooled recovered=$recovered decision_id=$decision_id"
+  else
+    record C5 FAIL "status=$code spooled=$spooled recovered=$recovered decision_id=$decision_id"
+  fi
+}
+postgres_outage
 
 # ---------------------------------------------------------------- C6
 echo "C6: postgres slow commits (pg_sleep trigger)"

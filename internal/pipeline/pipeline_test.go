@@ -65,10 +65,14 @@ type captureSink struct {
 	items []*StoredDecision
 }
 
-func (c *captureSink) Enqueue(d *StoredDecision) {
-	c.mu.Lock()
-	c.items = append(c.items, d)
-	c.mu.Unlock()
+func (c *captureSink) Reserve() bool { return true }
+
+func (c *captureSink) Finish(d *StoredDecision) {
+	if d != nil {
+		c.mu.Lock()
+		c.items = append(c.items, d)
+		c.mu.Unlock()
+	}
 }
 
 func (c *captureSink) Len() int {

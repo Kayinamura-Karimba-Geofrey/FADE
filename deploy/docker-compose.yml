@@ -20,6 +20,7 @@ volumes:
   pgdata:
   redisdata:
   redpandadata:
+  decision_spool:
   promdata:
   grafana_data:
 
@@ -166,6 +167,9 @@ services:
         required: false
     environment:
       CASES_CONFIG: /etc/fade/config/cases.yaml
+      SPOOL_DIR: /var/lib/fade/spool
+    volumes:
+      - decision_spool:/var/lib/fade/spool
     ports:
       - "8080:8080"
     healthcheck:

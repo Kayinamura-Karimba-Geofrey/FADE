@@ -69,6 +69,13 @@ groups:
           summary: Persistence spool exceeds 100 MiB
           description: Postgres has been unavailable long enough to grow the disk spool.
 
+      - alert: DecisionPersistenceFailing
+        expr: increase(fade_persist_batches_total{result=~"retrying|corrupt"}[5m]) > 0
+        labels: { severity: critical, service: decision-api }
+        annotations:
+          summary: Decisions could not be written to Postgres or the spool
+          description: Check decision-api logs, database availability, spool permissions and free disk space.
+
   - name: fade-governance
     interval: 15s
     rules:

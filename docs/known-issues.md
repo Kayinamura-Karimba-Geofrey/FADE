@@ -1,10 +1,9 @@
 # Known issues (v1.0.0)
 
-1. **S1 latency target missed.** At 1,000 rps the median of three runs was
-   p99 90.08 ms (range 85.22–98.37) against a 50 ms target. Every request
-   degraded through `FEATURE_TIMEOUT`. The feature Lua script needs up to three
-   Redis round-trips per P2P/bank-transfer event; at this rate they queue.
-   Measured ceiling and next steps are in `docs/benchmarks.md`.
+1. **S1 latency target missed.** The December 15 rerun at 1,000 rps recorded
+   median p99 of 70.79 ms (range 55.25–77.05 ms) against a 50 ms target.
+   The three trials had zero HTTP errors, 0.23%–0.85% degraded decisions, and
+   dropped 70–130 iterations each. See the [benchmark notes](benchmarks.md#december-15-rerun).
 2. **Detection targets missed in the measured window.** The partial one-day
    replay gives 88.9% recall at 1.34% FPR. The previously reported 70.5% recall
    had 1.29% FPR because scores tied at the cutoff were counted as alerts. The

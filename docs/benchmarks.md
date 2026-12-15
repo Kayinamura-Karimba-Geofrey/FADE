@@ -21,7 +21,7 @@
   environment, so no Prometheus storage is involved.
 - Every run records the command line, git sha, engine version, dataset hash,
   seed and config hash in `bench/results/<date>/`.
-- S1 ran three times; its report contains all three runs. Scenarios S2–S9 were
+- Each S1 report contains three runs. Scenarios S2–S9 were
   not run in the release window and are explicitly NOT_RUN rather than inferred.
 
 ## S1 steady (1,000 rps, 60 s, rules + ML)
@@ -35,14 +35,11 @@ Measured on 2026-11-19, three consecutive runs:
 | 3 | 59,819 | 47.69 | 76.93 | 98.37 | 137.61 | 0 |
 | median | 59,819 | 43.40 | 68.61 | 90.08 | 129.02 | 0 |
 
-Target: p99 < 50 ms. **Not met on this hardware.** All three runs returned zero
-HTTP errors, but the decision pipeline degraded every request through
-`FEATURE_TIMEOUT` (142,044 cumulative `fade_fail_policy_total{cause="FEATURE_TIMEOUT",mode="step_up"}`):
-the feature stage averaged ~23.8 ms against a 20 ms budget, and the ML stage
-averaged ~20.6 ms. The client p99 is therefore a degraded-mode latency, not a
-full-pipeline latency.
+All three November runs missed the p99 < 50 ms target and returned zero HTTP
+errors. Feature-stage timeouts contributed to degradation. The feature stage
+averaged ~23.8 ms against a 20 ms budget, and the ML stage averaged ~20.6 ms.
 
-Bottleneck: the feature Lua script does up to three Redis round-trips per
+Bottleneck in November: the feature path made up to three Redis round-trips per
 P2P/bank-transfer event for cycle detection; at 1,000 rps with accumulated
 account state those calls queue. At 200 rps p95 is ~6 ms, so the limit is
 queueing, not per-request service time.
@@ -51,14 +48,29 @@ Mitigations already in the tree: reduced cycle caps (max_neighbors 50→10,
 max_visited 200→30, time_budget 3→1 ms), Redis pool 256 / min-idle 64, ML
 scorer single-threaded with a vectorised `/score/batch`, and Go micro-batching.
 
-Remaining levers (not applied: they either change decisions or need a retrain):
-move cycle detection into one Lua script; reduce IsolationForest trees.
-
-Measured ceiling on this hardware: ~90 ms p99 at 1,000 rps. The target is
-recorded as failed, not relaxed. See `docs/known-issues.md`.
-
 Evidence: [`bench/results/2026-11-19/s1.json`](../bench/results/2026-11-19/s1.json),
 [`s1.md`](../bench/results/2026-11-19/s1.md).
+
+### December 15 rerun
+
+Cycle detection now runs inside the atomic Redis feature update. The rerun used
+the same 1,000 rps schedule and three 60-second trials. It ran the API on the host
+with isolated PostgreSQL 16.6, Redis 7.4.1 with AOF, and the active ML model.
+Go 1.26.11 built the API, k6 0.50.0 generated traffic, and Kafka publishing was
+disabled. The existing stack stayed up on the same host.
+
+| run | completed requests | p99 ms | HTTP errors | degraded | dropped iterations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 59,930 | 55.25 | 0 | 0.23% | 70 |
+| 2 | 59,871 | 70.79 | 0 | 0.50% | 130 |
+| 3 | 59,904 | 77.05 | 0 | 0.85% | 97 |
+
+Median client p99 was **70.79 ms**, compared with 90.08 ms in the November
+release run. All three trials missed the 50 ms p99, zero degradation, and zero
+dropped-iteration thresholds. The environment changes limit attribution of the
+latency difference to the Redis change.
+
+Evidence: [December S1 results](../bench/results/2026-12-15/s1.json).
 
 ## Detection evaluation (partial window)
 

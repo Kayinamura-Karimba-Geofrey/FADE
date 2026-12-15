@@ -13,7 +13,7 @@ Everything runs locally through Docker Compose - no cloud dependencies.
 
 | scenario | rps | p50 ms | p95 ms | p99 ms | p99.9 ms | error rate | evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| S1 | 996 | 43.40 | 68.61 | 90.08 | 129.02 | 0.0000% | [bench/results/2026-11-19/s1.json](bench/results/2026-11-19/s1.json) |
+| S1 | 998 | 41.17 | 51.59 | 70.79 | 92.67 | 0.0000% | [bench/results/2026-12-15/s1.json](bench/results/2026-12-15/s1.json) |
 
 Median of the recorded runs per scenario (see each evidence file for the full 3-run range).
 

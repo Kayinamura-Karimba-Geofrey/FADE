@@ -1,0 +1,216 @@
+{
+  "command_line": "scripts/bench_run.py --scenario S1 --script bench/k6/s1-steady.js --rate 1000 --duration 60s --runs 3 --tag isolated-postgres-redis-ml --base-url http://127.0.0.1:18081",
+  "config_hashes": {
+    "VERSION": "59854984853104df5c353e2f681a15fc7924742f9a2e468c29af248dce45ce03",
+    "config/features.yaml": "90fac7fe85749f24fea15a37f43b64f3a89a74d83388cf824454fbd1aeccdd03",
+    "config/gate.yaml": "894236b4c441abdc478ca34d63f7f217301801fe486fd379f9ff12d4730c8e3d",
+    "model.active": "lgbm-2026.11.1:3b9caa3ddb36976cd84816a5cf9986d4b2f82a6824779d1d2eded78adbecf9a7",
+    "rules/prod.json": "8c4d8d0328dfcb43078f5b37c60448ab9270a6a11f36eb4ee6e3a59820abffeb"
+  },
+  "dataset": {
+    "manifest_sha256": "39c99434f3d24b5c38b487773d538cb33ccf5a983447d9dee33b67fb5db629c1",
+    "name": "eval"
+  },
+  "engine_version": "1.0.0",
+  "environment": {
+    "compose": "Docker Compose version 2.40.3-3",
+    "cpu_cores": 12,
+    "cpu_model": "13th Gen Intel(R) Core(TM) i7-1355U",
+    "docker": "Docker version 28.5.2+dfsg4, build 9cc6dea35e9a963f281434761c656fba4ac43aed",
+    "go": "go version go1.26.11 linux/amd64",
+    "k6": "k6 v0.50.0 (commit/f18209a5e3, go1.21.8, linux/amd64)",
+    "kernel": "7.1.5+kali-amd64",
+    "machine": "x86_64",
+    "node": "v24.20.0",
+    "python": "Python 3.13.5",
+    "ram_kb": 16003624,
+    "shared_host": true,
+    "system": "Linux"
+  },
+  "generated_at": "2026-12-15T20:37:15.848153+00:00",
+  "git_dirty": true,
+  "git_sha": "7ec48bd7ffb0a192c2d790d8a3ba4a5da4ff56fa",
+  "median": {
+    "error_rate": 0,
+    "p99_ms": 70.7896958,
+    "p99_range_ms": [
+      55.248125139999985,
+      77.05453477
+    ]
+  },
+  "metric_targets": {
+    "degraded_rate": 0.0,
+    "errors": 0.0,
+    "p99_ms": 50.0
+  },
+  "runs": [
+    {
+      "command": "k6 run --summary-trend-stats avg,min,med,max,p(90),p(95),p(99),p(99.9) --summary-export /run/media/kayi/New Volume1/FADE/bench/results/2026-12-15/s1-run1.k6.json /run/media/kayi/New Volume1/FADE/bench/k6/s1-steady.js",
+      "elapsed_s": 64.34,
+      "exit_code": 99,
+      "k6": {
+        "degraded_rate": 0.0022860003337226765,
+        "error_rate": 0,
+        "max_ms": 122.057058,
+        "p50_ms": 41.0233465,
+        "p95_ms": 43.51723014999999,
+        "p999_ms": 82.23479021300003,
+        "p99_ms": 55.248125139999985,
+        "requests": 59930,
+        "thresholds": {
+          "degraded_decisions": {
+            "rate==0": true
+          },
+          "dropped_iterations": {
+            "count==0": true
+          },
+          "http_req_duration": {
+            "p(99)<50": true
+          },
+          "http_req_failed": {
+            "rate<0.001": false
+          }
+        },
+        "throughput_rps": 998.143
+      },
+      "k6_vs_server_p99_delta_pct": null,
+      "run": 1,
+      "server": {
+        "decisions": {
+          "fade_decisions_total{decision=\"ALLOW\",degraded=\"false\"}": 58017.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"false\"}": 1776.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"true\"}": 137.0
+        },
+        "http": {
+          "count": 59930,
+          "p50_0": 50.0,
+          "p95_0": 50.0,
+          "p99_0": 100.0,
+          "p99_9": 100.0
+        },
+        "requests": {
+          "fade_http_requests_total{route=\"/healthz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/metrics\",status=\"200\"}": 1.0,
+          "fade_http_requests_total{route=\"/readyz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/v1/decide\",status=\"200\"}": 59930.0
+        },
+        "shed": {},
+        "stages_ms": {}
+      },
+      "started_at": "2026-12-15T20:34:02.527116+00:00"
+    },
+    {
+      "command": "k6 run --summary-trend-stats avg,min,med,max,p(90),p(95),p(99),p(99.9) --summary-export /run/media/kayi/New Volume1/FADE/bench/results/2026-12-15/s1-run2.k6.json /run/media/kayi/New Volume1/FADE/bench/k6/s1-steady.js",
+      "elapsed_s": 64.38,
+      "exit_code": 99,
+      "k6": {
+        "degraded_rate": 0.005044178316714269,
+        "error_rate": 0,
+        "max_ms": 138.269835,
+        "p50_ms": 41.165748,
+        "p95_ms": 51.592107,
+        "p999_ms": 92.67248978000102,
+        "p99_ms": 70.7896958,
+        "requests": 59871,
+        "thresholds": {
+          "degraded_decisions": {
+            "rate==0": true
+          },
+          "dropped_iterations": {
+            "count==0": true
+          },
+          "http_req_duration": {
+            "p(99)<50": true
+          },
+          "http_req_failed": {
+            "rate<0.001": false
+          }
+        },
+        "throughput_rps": 997.152
+      },
+      "k6_vs_server_p99_delta_pct": null,
+      "run": 2,
+      "server": {
+        "decisions": {
+          "fade_decisions_total{decision=\"ALLOW\",degraded=\"false\"}": 54118.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"false\"}": 5451.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"true\"}": 302.0
+        },
+        "http": {
+          "count": 59871,
+          "p50_0": 50.0,
+          "p95_0": 50.0,
+          "p99_0": 100.0,
+          "p99_9": 100.0
+        },
+        "requests": {
+          "fade_http_requests_total{route=\"/healthz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/metrics\",status=\"200\"}": 1.0,
+          "fade_http_requests_total{route=\"/readyz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/v1/decide\",status=\"200\"}": 59871.0
+        },
+        "shed": {},
+        "stages_ms": {}
+      },
+      "started_at": "2026-12-15T20:35:06.873237+00:00"
+    },
+    {
+      "command": "k6 run --summary-trend-stats avg,min,med,max,p(90),p(95),p(99),p(99.9) --summary-export /run/media/kayi/New Volume1/FADE/bench/results/2026-12-15/s1-run3.k6.json /run/media/kayi/New Volume1/FADE/bench/k6/s1-steady.js",
+      "elapsed_s": 64.58,
+      "exit_code": 99,
+      "k6": {
+        "degraded_rate": 0.008480235042735042,
+        "error_rate": 0,
+        "max_ms": 126.629487,
+        "p50_ms": 41.2226195,
+        "p95_ms": 59.52668275,
+        "p999_ms": 93.99798120700024,
+        "p99_ms": 77.05453477,
+        "requests": 59904,
+        "thresholds": {
+          "degraded_decisions": {
+            "rate==0": true
+          },
+          "dropped_iterations": {
+            "count==0": true
+          },
+          "http_req_duration": {
+            "p(99)<50": true
+          },
+          "http_req_failed": {
+            "rate<0.001": false
+          }
+        },
+        "throughput_rps": 997.688
+      },
+      "k6_vs_server_p99_delta_pct": null,
+      "run": 3,
+      "server": {
+        "decisions": {
+          "fade_decisions_total{decision=\"ALLOW\",degraded=\"false\"}": 50597.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"false\"}": 8799.0,
+          "fade_decisions_total{decision=\"STEP_UP\",degraded=\"true\"}": 508.0
+        },
+        "http": {
+          "count": 59904,
+          "p50_0": 50.0,
+          "p95_0": 100.0,
+          "p99_0": 100.0,
+          "p99_9": 100.0
+        },
+        "requests": {
+          "fade_http_requests_total{route=\"/healthz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/metrics\",status=\"200\"}": 1.0,
+          "fade_http_requests_total{route=\"/readyz\",status=\"200\"}": 0.0,
+          "fade_http_requests_total{route=\"/v1/decide\",status=\"200\"}": 59904.0
+        },
+        "shed": {},
+        "stages_ms": {}
+      },
+      "started_at": "2026-12-15T20:36:11.265010+00:00"
+    }
+  ],
+  "scenario": "S1",
+  "seed": "11",
+  "tag": "isolated-postgres-redis-ml"
+}

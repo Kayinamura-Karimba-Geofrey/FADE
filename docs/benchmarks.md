@@ -89,6 +89,13 @@ Per-scenario recall:
 Worst-segment FPR ratio is 2.39× (target ≤ 2×). Evidence:
 [`bench/results/2026-11-19/detection.json`](../bench/results/2026-11-19/detection.json).
 
+The December replay scored 114,273 events across two days at about 251 events/s.
+It reported March 2 as the holdout window after one day of feature warm-up.
+Combined recall was 80.1% at 1.46% FPR, with 31.2% recall under the corrected
+1% FPR constraint and +3.4 points of operating-point recall over rules alone.
+The model-weighted comparison still enforced rule floors. The new model-only
+configuration requires a separate run. [December holdout evidence](../bench/results/2026-12-15/detection.json).
+
 ## Failure-mode and chaos runs
 
 `bench/chaos/run.sh` exercises C1–C14 and writes

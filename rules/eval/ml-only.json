@@ -1,0 +1,61 @@
+{
+  "rule_set": "evalmlonly",
+  "version": 2,
+  "author": "rules@fade",
+  "changelog": "Replay-only model baseline with all rule enforcement disabled",
+  "config": {
+    "combiner": {
+      "thresholds": {
+        "step_up": 40,
+        "hold": 65,
+        "block": 85
+      },
+      "floors": {
+        "STEP_UP": 40,
+        "HOLD": 65,
+        "BLOCK": 85
+      },
+      "rule_weight": 0.0,
+      "ml_weight": 1.0,
+      "allow_ml_only_block": true
+    },
+    "fail_mode": {
+      "P2P_SEND": "step_up",
+      "CASH_OUT": "step_up",
+      "AIRTIME": "open",
+      "default": "step_up"
+    }
+  },
+  "rules": [
+    {
+      "id": "R-VEL-001",
+      "name": "Rapid burst with high 10m turnover",
+      "enabled": false,
+      "mode": "enforce",
+      "weight": 35,
+      "action": "HOLD",
+      "when": {
+        "all": [
+          {
+            "f": "velocity_10m",
+            "op": ">=",
+            "v": 6
+          },
+          {
+            "f": "amount_sum_10m",
+            "op": ">",
+            "v": 150000
+          }
+        ]
+      },
+      "reason": "{velocity_10m} sends in 10 min totalling {amount_sum_10m} RWF",
+      "tags": [
+        "velocity"
+      ],
+      "applies_to": [
+        "P2P_SEND",
+        "CASH_OUT"
+      ]
+    }
+  ]
+}

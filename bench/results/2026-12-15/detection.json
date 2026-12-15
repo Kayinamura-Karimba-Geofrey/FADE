@@ -1,0 +1,447 @@
+{
+  "generated_at": "2026-12-15T11:10:01.763166+00:00",
+  "dataset": {
+    "name": "data/eval",
+    "manifest_sha256": "39c99434f3d24b5c38b487773d538cb33ccf5a983447d9dee33b67fb5db629c1",
+    "events_in_window": 56311,
+    "fraud_events_in_window": 266,
+    "window_start_ms": 1772409629000,
+    "window_end_ms": 1772495998000,
+    "window_days": 1.0,
+    "note": "March 2 scored with March 1 events for feature warm-up.",
+    "sampled": false
+  },
+  "operating_point": "decision != ALLOW (STEP_UP, HOLD or BLOCK)",
+  "decisions_sha256": "3ba613e0c0873551ab3bc12b0a2ff4b29546352c28b95f906e6f84e09fe3d262",
+  "command": "python3 scripts/detection_report.py --decisions /tmp/fade-replay/decisions.parquet --dataset data/eval --from 2026-03-02T00:00:00Z --to 2026-03-03T00:00:00Z --out bench/results/2026-12-15/detection.json",
+  "configs": {
+    "baseline": {
+      "events": 56311,
+      "fraud_events": 266,
+      "legit_events": 56045,
+      "alerts": 1020,
+      "tp": 204,
+      "fp": 816,
+      "fn": 62,
+      "tn": 55229,
+      "recall": {
+        "point": 0.7669172932330827,
+        "n": 204,
+        "d": 266,
+        "ci95": [
+          0.7125279229419963,
+          0.8137067273120786
+        ]
+      },
+      "fpr": {
+        "point": 0.014559728789365688,
+        "n": 816,
+        "d": 56045,
+        "ci95": [
+          0.013600778960077881,
+          0.015585222985767868
+        ]
+      },
+      "precision": {
+        "point": 0.2,
+        "n": 204,
+        "d": 1020,
+        "ci95": [
+          0.17659790475021186,
+          0.225653380995552
+        ]
+      },
+      "recall_at_fpr": {
+        "point": 0.04887218045112782,
+        "ci95": [
+          0.02878026311165147,
+          0.08180906040258801
+        ],
+        "threshold": 66,
+        "fpr": 0.0,
+        "n": 13,
+        "d": 266
+      },
+      "per_scenario": {
+        "AGENT_FRAUD": {
+          "point": 0.25,
+          "n": 3,
+          "d": 12,
+          "ci95": [
+            0.08894003962896138,
+            0.53231033912066
+          ]
+        },
+        "ATO_SIMSWAP": {
+          "point": 0.8333333333333334,
+          "n": 5,
+          "d": 6,
+          "ci95": [
+            0.43649056343635395,
+            0.9699474141282697
+          ]
+        },
+        "CIRCULAR": {
+          "point": 0.3333333333333333,
+          "n": 5,
+          "d": 15,
+          "ci95": [
+            0.15176100694691236,
+            0.5828687484878701
+          ]
+        },
+        "SOCIAL_ENG": {
+          "point": 0.5333333333333333,
+          "n": 16,
+          "d": 30,
+          "ci95": [
+            0.3614201328152505,
+            0.6976787277587178
+          ]
+        },
+        "STRUCTURING": {
+          "point": 1.0,
+          "n": 91,
+          "d": 91,
+          "ci95": [
+            0.959494567784601,
+            1.0
+          ]
+        },
+        "VELOCITY": {
+          "point": 0.75,
+          "n": 84,
+          "d": 112,
+          "ci95": [
+            0.6624206047806067,
+            0.8209981325296514
+          ]
+        }
+      },
+      "per_day": {
+        "20514": {
+          "point": 0.7669172932330827,
+          "n": 204,
+          "d": 266,
+          "ci95": [
+            0.7125279229419963,
+            0.8137067273120786
+          ]
+        }
+      }
+    },
+    "combined": {
+      "events": 56311,
+      "fraud_events": 266,
+      "legit_events": 56045,
+      "alerts": 1029,
+      "tp": 213,
+      "fp": 816,
+      "fn": 53,
+      "tn": 55229,
+      "recall": {
+        "point": 0.8007518796992481,
+        "n": 213,
+        "d": 266,
+        "ci95": [
+          0.7486189760892084,
+          0.8443214749012986
+        ]
+      },
+      "fpr": {
+        "point": 0.014559728789365688,
+        "n": 816,
+        "d": 56045,
+        "ci95": [
+          0.013600778960077881,
+          0.015585222985767868
+        ]
+      },
+      "precision": {
+        "point": 0.20699708454810495,
+        "n": 213,
+        "d": 1029,
+        "ci95": [
+          0.18335367010384643,
+          0.23282011685438606
+        ]
+      },
+      "recall_at_fpr": {
+        "point": 0.31203007518796994,
+        "ci95": [
+          0.2593592724111776,
+          0.37005294571975555
+        ],
+        "threshold": 66,
+        "fpr": 0.0,
+        "n": 83,
+        "d": 266
+      },
+      "per_scenario": {
+        "AGENT_FRAUD": {
+          "point": 0.75,
+          "n": 9,
+          "d": 12,
+          "ci95": [
+            0.46768966087934005,
+            0.9110599603710386
+          ]
+        },
+        "ATO_SIMSWAP": {
+          "point": 0.8333333333333334,
+          "n": 5,
+          "d": 6,
+          "ci95": [
+            0.43649056343635395,
+            0.9699474141282697
+          ]
+        },
+        "CIRCULAR": {
+          "point": 0.3333333333333333,
+          "n": 5,
+          "d": 15,
+          "ci95": [
+            0.15176100694691236,
+            0.5828687484878701
+          ]
+        },
+        "SOCIAL_ENG": {
+          "point": 0.6333333333333333,
+          "n": 19,
+          "d": 30,
+          "ci95": [
+            0.45513246433604937,
+            0.7812629779598231
+          ]
+        },
+        "STRUCTURING": {
+          "point": 1.0,
+          "n": 91,
+          "d": 91,
+          "ci95": [
+            0.959494567784601,
+            1.0
+          ]
+        },
+        "VELOCITY": {
+          "point": 0.75,
+          "n": 84,
+          "d": 112,
+          "ci95": [
+            0.6624206047806067,
+            0.8209981325296514
+          ]
+        }
+      },
+      "per_day": {
+        "20514": {
+          "point": 0.8007518796992481,
+          "n": 213,
+          "d": 266,
+          "ci95": [
+            0.7486189760892084,
+            0.8443214749012986
+          ]
+        }
+      }
+    },
+    "ml-weighted-with-rule-floors": {
+      "events": 56311,
+      "fraud_events": 266,
+      "legit_events": 56045,
+      "alerts": 1040,
+      "tp": 221,
+      "fp": 819,
+      "fn": 45,
+      "tn": 55226,
+      "recall": {
+        "point": 0.8308270676691729,
+        "n": 221,
+        "d": 266,
+        "ci95": [
+          0.7811375677171484,
+          0.8710969283724093
+        ]
+      },
+      "fpr": {
+        "point": 0.014613257204032474,
+        "n": 819,
+        "d": 56045,
+        "ci95": [
+          0.013652510579652692,
+          0.015640540857827866
+        ]
+      },
+      "precision": {
+        "point": 0.2125,
+        "n": 221,
+        "d": 1040,
+        "ci95": [
+          0.18871885611975114,
+          0.23839728870528748
+        ]
+      },
+      "recall_at_fpr": {
+        "point": 0.49624060150375937,
+        "ci95": [
+          0.4366373814391371,
+          0.5559508629234815
+        ],
+        "threshold": 66,
+        "fpr": 0.0005888125613346418,
+        "n": 132,
+        "d": 266
+      },
+      "per_scenario": {
+        "AGENT_FRAUD": {
+          "point": 0.8333333333333334,
+          "n": 10,
+          "d": 12,
+          "ci95": [
+            0.5519636426153274,
+            0.9530358523851776
+          ]
+        },
+        "ATO_SIMSWAP": {
+          "point": 0.8333333333333334,
+          "n": 5,
+          "d": 6,
+          "ci95": [
+            0.43649056343635395,
+            0.9699474141282697
+          ]
+        },
+        "CIRCULAR": {
+          "point": 0.3333333333333333,
+          "n": 5,
+          "d": 15,
+          "ci95": [
+            0.15176100694691236,
+            0.5828687484878701
+          ]
+        },
+        "SOCIAL_ENG": {
+          "point": 0.8666666666666667,
+          "n": 26,
+          "d": 30,
+          "ci95": [
+            0.7031831605558306,
+            0.9469043057578189
+          ]
+        },
+        "STRUCTURING": {
+          "point": 1.0,
+          "n": 91,
+          "d": 91,
+          "ci95": [
+            0.959494567784601,
+            1.0
+          ]
+        },
+        "VELOCITY": {
+          "point": 0.75,
+          "n": 84,
+          "d": 112,
+          "ci95": [
+            0.6624206047806067,
+            0.8209981325296514
+          ]
+        }
+      },
+      "per_day": {
+        "20514": {
+          "point": 0.8308270676691729,
+          "n": 221,
+          "d": 266,
+          "ci95": [
+            0.7811375677171484,
+            0.8710969283724093
+          ]
+        }
+      }
+    }
+  },
+  "lift_over_rules_only": {
+    "recall_points": 3.383458646616544
+  },
+  "fairness": {
+    "max_fpr_ratio": 3.137018092261059,
+    "segments": {
+      "agent": {
+        "fpr": 0.0,
+        "n": 315,
+        "ratio_to_overall": 0.0
+      },
+      "rural_saver": {
+        "fpr": 0.018258555830810166,
+        "n": 10899,
+        "ratio_to_overall": 1.2540450509041126
+      },
+      "salaried": {
+        "fpr": 0.00627857776564526,
+        "n": 14653,
+        "ratio_to_overall": 0.43122903293577036
+      },
+      "small_trader": {
+        "fpr": 0.04567413263065437,
+        "n": 9108,
+        "ratio_to_overall": 3.137018092261059
+      },
+      "student_parent": {
+        "fpr": 0.007722969606377678,
+        "n": 8028,
+        "ratio_to_overall": 0.5304336171439178
+      },
+      "urban_youth": {
+        "fpr": 0.0036037417573991717,
+        "n": 13042,
+        "ratio_to_overall": 0.24751434656058405
+      }
+    }
+  },
+  "robustness": {
+    "cold_start": {
+      "recall": null,
+      "note": "Segment labels in the evaluation manifest do not identify account age; not measured in this window."
+    }
+  },
+  "mcnemar_baseline_vs_combined": {
+    "baseline_only": 0,
+    "combined_only": 9,
+    "p_value": 0.00390625
+  },
+  "fpr_budget": 0.01,
+  "git_sha": "e3dc6d5a747e2cb9369790551af59829d2636c23",
+  "engine_version": "1.0.0",
+  "seed": 11,
+  "config_hashes": {
+    "baseline": "a64bab337b9dae126011e05db8a7e131c94cbf88433fab682c58350c770414c0",
+    "combined": "a4fe27ec4ed2b86ce4ce49b0ba85bfe3de92e485c6f7fc163efbc434e392578d",
+    "ml-weighted-with-rule-floors": "6c972f964df86b5b946979556576b1f9a990d4632fcb95b0b82cdf0aa330b6e1"
+  },
+  "candidate_note": "The archived model-weighted configuration still enforced rule actions and floors. It predates the standalone model baseline.",
+  "replay_command": [
+    "./fade",
+    "replay",
+    "run",
+    "--dataset",
+    "data/eval",
+    "--baseline",
+    "file:rules/eval-rules-only.json",
+    "--candidate",
+    "combined=file:rules/prod.json+model:lgbm-2026.11.1",
+    "--candidate",
+    "ml-only=file:rules/eval-ml-only.json+model:lgbm-2026.11.1",
+    "--from",
+    "2026-03-01T00:00:00Z",
+    "--to",
+    "2026-03-03T00:00:00Z",
+    "--out",
+    "/tmp/fade-replay"
+  ],
+  "replay_run": {
+    "scored": 114273,
+    "elapsed_seconds": 457.746071372,
+    "events_per_second": 250.89674643360598
+  }
+}

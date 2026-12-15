@@ -71,4 +71,30 @@ func TestResolveIsDeterministic(t *testing.T) {
 	}
 }
 
+func TestEvaluationRulesAreNotLiveStartupCandidates(t *testing.T) {
+	root := filepath.Join("..", "..", "..")
+	manager := rules.NewManager(filepath.Join(root, "rules"), nil, nil, rules.Hooks{})
+	ctx := context.Background()
+	if err := manager.LoadStartup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := manager.Current().RuleSet; got != "prod" {
+		t.Fatalf("startup ruleset = %q, want prod", got)
+	}
+
+	resolver := NewResolver(nil, root)
+	baseline, err := resolver.Resolve(ctx, "ml-only", Ref{Rules: "file:rules/eval/ml-only.json"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if baseline.Combiner.RuleWeight != 0 || baseline.Combiner.MLWeight != 1 {
+		t.Fatalf("model-only weights: %+v", baseline.Combiner)
+	}
+	for _, rule := range baseline.RuleSet.Rules() {
+		if rule.Enabled() {
+			t.Fatalf("model-only evaluation must disable rule %q", rule.ID)
+		}
+	}
+}
+
 func ptr[T any](v T) *T { return &v }

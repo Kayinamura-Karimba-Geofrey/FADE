@@ -116,6 +116,7 @@ worker: ## Run the Phase 2 feature worker locally
 
 rules-validate: ## Validate every rule document in rules/
 	$(GO) run ./cmd/rules-validate -dir rules
+	$(GO) run ./cmd/rules-validate -dir rules/eval
 
 rules-test: ## Run the rules engine, store and reload tests with the race detector
 	$(GO) test ./internal/rules/... -race

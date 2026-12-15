@@ -49,6 +49,12 @@ Paths are checked against the repository root and symlinks are resolved.
 Rule sets are compiled exactly as activation compiles them. A draft file that
 fails validation cannot be replayed; the error is reported verbatim.
 
+The evaluation-only rule files are under `rules/eval/`. Use
+`file:rules/eval/rules-only.json` for the rules baseline and
+`file:rules/eval/ml-only.json+model:<version>` for the model baseline. The
+model baseline disables rule enforcement. The live API watches the top-level
+`rules/` directory and loads its production ruleset on a clean start.
+
 ## 3. Modes
 
 ### A. `full`

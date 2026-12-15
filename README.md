@@ -222,7 +222,8 @@ Run `make` (or `make help`) for the full list with descriptions:
 | `make openapi-lint` | Run the kin-openapi contract tests |
 | `make decide-demo` | Send one demo decision to a running API |
 | `make dev-token ROLE=admin` | Mint a local JWT |
-| `make tune DATA=small` | Replay a dataset and write a tuning report |
+| `make tune-dataset DATA=small` | Replay a dataset and write a tuning report |
+| `make tune JOB=9001 CANDIDATE=neutral` | Tune thresholds from a stored replay job |
 | `make load-decide RATE=1000 DURATION=30s` | k6 load test for `/v1/decide` |
 | `make load-batch` | k6 batch smoke test |
 | `make pprof-eval` | CPU/memory profile of the rule evaluator |

@@ -25,5 +25,3 @@
    generator, not production fraud.
 7. **ML scorer is a single process.** Horizontal scorer scaling and model
    hot-reload under load were not exercised.
-8. **Duplicate `tune` target warning** in the Makefile is pre-existing and
-   does not affect the release targets.

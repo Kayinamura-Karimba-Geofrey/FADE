@@ -123,7 +123,8 @@ rules-test: ## Run the rules engine, store and reload tests with the race detect
 rules-bench: ## Evaluate/compile benchmarks with allocation counts
 	$(GO) test ./internal/rules -run '^$$' -bench . -benchmem -count=1
 
-tune: ## Replay DATA through the active rules and write a tuning report
+.PHONY: tune-dataset
+tune-dataset: ## Replay DATA through the active rules and write a tuning report
 	$(GO) run ./cmd/replay-lite --set data/$(DATA) --rules rules/prod.json \
 		--redis $${REPLAY_REDIS:-localhost:6390} --db $${REPLAY_DB:-15} \
 		--out bench/results/replay-$(DATA)-$$(date +%Y%m%d)
@@ -270,7 +271,7 @@ gate: ## Evaluate a gate result (REPORT, CANDIDATE)
 	$(GO) run ./cmd/fade gate --report '$(REPORT)' --candidate '$(CANDIDATE)' \
 		--out $${OUT:-gate.json}
 
-tune: ## Tune thresholds from a stored report (REPORT, CANDIDATE)
+tune: ## Tune thresholds from a stored replay job (JOB, CANDIDATE)
 	$(GO) run ./cmd/fade replay tune '$(JOB)' --candidate '$(CANDIDATE)' \
 		--objective '$${OBJECTIVE:-net_benefit}'
 

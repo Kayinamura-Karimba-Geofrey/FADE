@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/api"
@@ -61,20 +62,29 @@ func run() error {
 	})
 	defer func() { _ = rdb.Close() }()
 
-	// Postgres is optional: the API keeps deciding and spools persistence.
+	// Keep the decision pool alive through a startup outage so the persister
+	// can spool immediately and drain after Postgres recovers.
+	decisionPool, err := store.OpenPostgresPool(ctx, cfg.PostgresDSN)
+	if err != nil {
+		return err
+	}
+	defer decisionPool.Close()
+	decisionStore := pipeline.NewPostgresStore(decisionPool)
+
+	var pool *pgxpool.Pool
 	var pgStore *pipeline.PostgresStore
-	var decisionStore pipeline.Store
 	var persist *rules.PostgresPersister
 	// rulePersister stays a nil interface when Postgres is unavailable; a typed
 	// nil pointer in a Persister interface is not nil and would panic on load.
 	var rulePersister rules.Persister
-	pool, err := store.NewPostgresPool(ctx, cfg.PostgresDSN)
+	pingCtx, pingCancel := context.WithTimeout(ctx, store.ConnectTimeout)
+	err = decisionPool.Ping(pingCtx)
+	pingCancel()
 	if err != nil {
 		logger.Warn("postgres unavailable; history and rule persistence degraded", "error", err)
 	} else {
-		defer pool.Close()
-		pgStore = pipeline.NewPostgresStore(pool)
-		decisionStore = pgStore
+		pool = decisionPool
+		pgStore = decisionStore
 		if err := pgStore.EnsureSchema(ctx); err != nil {
 			logger.Warn("decision schema ensure failed", "error", err)
 		}
@@ -191,9 +201,9 @@ func run() error {
 			}
 		}
 	}
-	checks := []api.Check{{Name: "redis", Pinger: store.RedisPinger{Client: rdb}}}
-	if pool != nil {
-		checks = append(checks, api.Check{Name: "postgres", Pinger: pool})
+	checks := []api.Check{
+		{Name: "redis", Pinger: store.RedisPinger{Client: rdb}},
+		{Name: "postgres", Pinger: decisionPool},
 	}
 	auditor := &api.PostgresAuditor{Pool: pool}
 	var auditStore audit.Store

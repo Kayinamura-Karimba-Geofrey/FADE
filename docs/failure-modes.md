@@ -42,3 +42,15 @@ The updated chaos harness can disconnect Redis from the Compose network and
 check decision recovery after reconnecting it. Unit tests also exercise an
 actual `ENOSPC` spool write and the event validator at ±5 minutes of ingest
 clock skew. The historical chaos table above records only the original runs.
+
+## PostgreSQL unavailable at API startup
+
+The December 15 drill started a new API process with an isolated, migrated
+PostgreSQL 16.6 instance stopped. The API accepted a decision with HTTP 200
+and wrote it to `decisions.ndjson`. Readiness returned 503 and identified
+PostgreSQL as the failing check. After the database started, readiness returned
+200 and a query found exactly one row matching the decision and event IDs.
+The API process stayed up throughout the drill.
+
+Case, user, audit, and rule persistence initialization still require a
+successful PostgreSQL connection at API startup.

@@ -769,6 +769,29 @@ paths:
               schema: {$ref: '#/components/schemas/CaseEnvelope'}
         '400': {$ref: '#/components/responses/BadRequest'}
         '409': {description: Version conflict or illegal transition}
+  /v1/cases/assignees:
+    get:
+      operationId: listCaseAssignees
+      summary: List active analysts for assignment (lead or admin)
+      tags: [cases]
+      responses:
+        '200':
+          description: Analyst display names and masked references
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [analysts]
+                properties:
+                  analysts:
+                    type: array
+                    items:
+                      type: object
+                      required: [ref, name]
+                      properties:
+                        ref: {type: string}
+                        name: {type: string}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /v1/cases/{id}/assign:
     post:
       operationId: assignCase
@@ -781,7 +804,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, required: [assignee], properties: {assignee: {type: string}, version: {type: integer}}}
+            schema: {type: object, required: [assignee], properties: {assignee: {type: string, description: Active analyst reference from listCaseAssignees or user ID}, version: {type: integer}}}
       responses:
         '200':
           description: Assigned case

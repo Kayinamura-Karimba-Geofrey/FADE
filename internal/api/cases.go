@@ -247,6 +247,7 @@ func (s *Server) listCases(w http.ResponseWriter, r *http.Request) {
 
 func casePermissions(p *Principal, c *cases.Case, events []cases.CaseEvent) map[string]bool {
 	perms := map[string]bool{
+		"assign":  p.HasScope("cases:assign") && !c.PendingApproval && c.Status != cases.StatusResolved,
 		"write":   p.HasScope("cases:write"),
 		"note":    p.HasScope("cases:note"),
 		"resolve": p.HasScope("cases:resolve"),
@@ -580,6 +581,48 @@ func (s *Server) claimCase(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+type analystOption struct {
+	ID   string `json:"-"`
+	Ref  string `json:"ref"`
+	Name string `json:"name"`
+}
+
+// Only expose the fields needed to choose an analyst, without users:read.
+func (s *Server) analysts(w http.ResponseWriter, r *http.Request) ([]analystOption, bool) {
+	users := s.requireUsers(w, r)
+	if users == nil {
+		return nil, false
+	}
+	rows, err := users.pool.Query(r.Context(), `SELECT id, display_name FROM users WHERE active AND role='analyst' ORDER BY display_name, id`)
+	if err != nil {
+		writeProblem(w, r, 500, "QUERY_FAILED", "Query failed", "Could not load analysts")
+		return nil, false
+	}
+	defer rows.Close()
+	options := []analystOption{}
+	mask := s.pseudonym()
+	for rows.Next() {
+		var o analystOption
+		if err := rows.Scan(&o.ID, &o.Name); err != nil {
+			writeProblem(w, r, 500, "QUERY_FAILED", "Query failed", "Could not load analysts")
+			return nil, false
+		}
+		o.Ref = mask.ID("usr", o.ID)
+		options = append(options, o)
+	}
+	if rows.Err() != nil {
+		writeProblem(w, r, 500, "QUERY_FAILED", "Query failed", "Could not load analysts")
+		return nil, false
+	}
+	return options, true
+}
+
+func (s *Server) listAssignees(w http.ResponseWriter, r *http.Request) {
+	if options, ok := s.analysts(w, r); ok {
+		writeJSON(w, http.StatusOK, map[string]any{"analysts": options})
+	}
+}
+
 func (s *Server) assignCase(w http.ResponseWriter, r *http.Request) {
 	store := s.requireCases(w, r)
 	if store == nil {
@@ -597,8 +640,20 @@ func (s *Server) assignCase(w http.ResponseWriter, r *http.Request) {
 	if !decodeStrict(w, r, body, &in) {
 		return
 	}
-	if strings.TrimSpace(in.Assignee) == "" {
-		writeProblem(w, r, http.StatusBadRequest, "INVALID_ASSIGNEE", "Invalid assignee", "assignee is required")
+	options, ok := s.analysts(w, r)
+	if !ok {
+		return
+	}
+	target := strings.TrimSpace(in.Assignee)
+	in.Assignee = ""
+	for _, o := range options {
+		if target == o.Ref || target == o.ID {
+			in.Assignee = o.ID
+			break
+		}
+	}
+	if in.Assignee == "" {
+		writeProblem(w, r, http.StatusBadRequest, "INVALID_ASSIGNEE", "Invalid assignee", "Choose an active analyst")
 		return
 	}
 	p := PrincipalFrom(r.Context())

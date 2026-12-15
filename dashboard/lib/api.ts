@@ -47,7 +47,7 @@ export type CaseEvent = {
 
 export type CaseDetail = {
   permissions: Record<
-    "write" | "note" | "resolve" | "approve" | "reject" | "reopen",
+    "assign" | "write" | "note" | "resolve" | "approve" | "reject" | "reopen",
     boolean
   >;
   case: CaseItem;
@@ -123,6 +123,16 @@ export const api = {
   },
   metrics: () => request<CaseMetrics>("/v1/cases/metrics"),
   case: (id: number) => request<CaseDetail>(`/v1/cases/${id}`),
+  analysts: () =>
+    request<{ analysts: { ref: string; name: string }[] }>(
+      "/v1/cases/assignees",
+    ),
+  assign: (id: number, version: number, assignee: string) =>
+    request<{ case: CaseItem }>(`/v1/cases/${id}/assign`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey() },
+      body: JSON.stringify({ version, assignee }),
+    }),
   claim: (id: number, version: number) =>
     request<{ case: CaseItem }>(`/v1/cases/${id}/claim`, {
       method: "POST",

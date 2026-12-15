@@ -191,6 +191,7 @@ func NewRouter(d Deps) http.Handler {
 		r.With(s.deps.Auth.Require("cases:write")).Post("/v1/cases/{id}/escalate", s.escalateCase)
 		r.With(s.deps.Auth.Require("cases:note")).Post("/v1/cases/{id}/notes", s.addCaseNote)
 		r.With(s.deps.Auth.Require("cases:resolve")).Post("/v1/cases/{id}/resolve", s.resolveCase)
+		r.With(s.deps.Auth.Require("cases:assign")).Get("/v1/cases/assignees", s.listAssignees)
 		r.With(s.deps.Auth.Require("cases:assign")).Post("/v1/cases/{id}/assign", s.assignCase)
 		r.With(s.deps.Auth.Require("cases:approve")).Post("/v1/cases/{id}/approve", s.approveCase)
 		r.With(s.deps.Auth.Require("cases:approve")).Post("/v1/cases/{id}/reject-approval", s.rejectApprovalCase)

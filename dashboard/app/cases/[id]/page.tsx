@@ -36,6 +36,7 @@ type CaseAction = {
     | "resolve"
     | "approve"
     | "reject"
+    | "assign"
     | "claim"
     | "release"
     | "escalate"
@@ -53,6 +54,70 @@ export default function CasePage() {
       id={id}
       validId={/^\d+$/.test(rawId) && Number.isSafeInteger(id) && id > 0}
     />
+  );
+}
+
+function AssignmentForm({
+  item,
+  busy,
+  submit,
+}: {
+  item: CaseItem;
+  busy: boolean;
+  submit: (ref: string) => void;
+}) {
+  const [selected, setSelected] = useState("");
+  const directory = useQuery({
+    queryKey: ["case-assignees"],
+    queryFn: api.analysts,
+    staleTime: 0,
+  });
+  const options =
+    directory.data?.analysts.filter((a) => a.ref !== item.assignee_ref) ?? [];
+  const target = options.find((a) => a.ref === selected);
+  if (directory.isPending) return <p role="status">Loading analysts…</p>;
+  if (directory.isError)
+    return (
+      <button
+        type="button"
+        className="button"
+        onClick={() => void directory.refetch()}
+      >
+        Retry loading analysts
+      </button>
+    );
+  if (!options.length)
+    return <p className="muted">No other active analysts available.</p>;
+  return (
+    <form
+      className="case-actions"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (target && !busy) submit(target.ref);
+      }}
+    >
+      <label className="field">
+        Assign to analyst
+        <select
+          required
+          disabled={busy}
+          value={target?.ref ?? ""}
+          onChange={(e) => setSelected(e.target.value)}
+        >
+          <option disabled value="">
+            Select analyst
+          </option>
+          {options.map((a) => (
+            <option key={a.ref} value={a.ref}>
+              {a.name} ({a.ref})
+            </option>
+          ))}
+        </select>
+      </label>
+      <button className="button" disabled={!target || busy} type="submit">
+        {item.assignee_ref ? "Reassign case" : "Assign case"}
+      </button>
+    </form>
   );
 }
 
@@ -102,6 +167,8 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
             : "The action failed. Try again.",
         error: true,
       });
+      if (err instanceof ApiError && err.code === "INVALID_ASSIGNEE")
+        await queryClient.invalidateQueries({ queryKey: ["case-assignees"] });
       if (err instanceof ApiError && err.status === 409) await refetch();
     },
   });
@@ -478,7 +545,8 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
         </div>
 
         <aside className="case-aside" aria-label="Case controls and context">
-          {(canClaim ||
+          {(perms?.assign ||
+            canClaim ||
             (perms?.write && c.status === "IN_REVIEW") ||
             perms?.reopen) && (
             <section className="panel">
@@ -486,6 +554,22 @@ function CaseReview({ id, validId }: { id: number; validId: boolean }) {
                 <h2>Case actions</h2>
               </div>
               <div className="panel-inset case-actions">
+                {perms?.assign && (
+                  <AssignmentForm
+                    key={c.version}
+                    item={c}
+                    busy={busy}
+                    submit={(ref) =>
+                      action.mutate({
+                        name: "assign",
+                        run: () => api.assign(id, c.version, ref),
+                        success: c.assignee_ref
+                          ? "Case reassigned."
+                          : "Case assigned.",
+                      })
+                    }
+                  />
+                )}
                 {canClaim && (
                   <button
                     className="button button-primary"

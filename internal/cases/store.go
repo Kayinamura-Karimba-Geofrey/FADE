@@ -444,11 +444,17 @@ func (s *Store) Assign(ctx context.Context, id int64, assignee, actor, role stri
 	if err != nil {
 		return nil, err
 	}
+	if version > 0 && version != cur.Version {
+		return nil, ErrVersionConflict
+	}
+	if cur.Assignee != nil && *cur.Assignee == assignee {
+		return nil, fmt.Errorf("%w: already assigned to this analyst", ErrIllegalTransition)
+	}
 	to := StatusInReview
 	if cur.Status == StatusInReview || cur.Status == StatusEscalated {
 		to = ""
 	}
-	return s.mutate(ctx, id, version, to, "assigned", actor, role,
+	return s.mutate(ctx, id, cur.Version, to, "assigned", actor, role,
 		"assignee=$3, status=COALESCE(NULLIF($4,''), status), claimed_at=COALESCE(claimed_at,$1)",
 		[]any{assignee, string(to)}, map[string]any{"assignee": assignee}, now)
 }

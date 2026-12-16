@@ -38,10 +38,8 @@ func FromRuleSet(rs *rules.RuleSet) Config {
 		return cfg
 	}
 	c := rs.Combiner
-	if c.RuleWeight > 0 {
+	if c.RuleWeight > 0 || c.MLWeight > 0 {
 		cfg.RuleWeight = c.RuleWeight
-	}
-	if c.MLWeight > 0 {
 		cfg.MLWeight = c.MLWeight
 	}
 	if c.StepUpThreshold > 0 {

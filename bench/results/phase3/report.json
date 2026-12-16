@@ -1,0 +1,324 @@
+{
+  "sources": [
+    {
+      "seed": 42,
+      "events": 5675680,
+      "manifest_sha256": "65b6feb6a477099bf1397b48d0f27a6219c2bb4d3b361a26c7b8accc65f559f5",
+      "start": "2026-01-01"
+    },
+    {
+      "seed": 2027,
+      "events": 5627374,
+      "manifest_sha256": "39c99434f3d24b5c38b487773d538cb33ccf5a983447d9dee33b67fb5db629c1",
+      "start": "2026-01-01"
+    }
+  ],
+  "overall": {
+    "profile": {
+      "events": 5627374,
+      "fraud": 22082,
+      "tp": 21556,
+      "fp": 37100,
+      "recall": 0.976179693868309,
+      "fpr": 0.006618745285705009
+    },
+    "graph": {
+      "events": 5627374,
+      "fraud": 22082,
+      "tp": 1053,
+      "fp": 1970,
+      "recall": 0.04768589801648401,
+      "fpr": 0.00035145359064255705
+    },
+    "combined": {
+      "events": 5627374,
+      "fraud": 22082,
+      "tp": 21650,
+      "fp": 39013,
+      "recall": 0.980436554659904,
+      "fpr": 0.006960029914587857
+    }
+  },
+  "scenarios": {
+    "AGENT_FRAUD": {
+      "profile": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 1317,
+        "fp": 0,
+        "recall": 0.9733924611973392,
+        "fpr": null
+      },
+      "graph": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 0,
+        "fp": 0,
+        "recall": 0.0,
+        "fpr": null
+      },
+      "combined": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 1317,
+        "fp": 0,
+        "recall": 0.9733924611973392,
+        "fpr": null
+      }
+    },
+    "ATO_SIMSWAP": {
+      "profile": {
+        "events": 425,
+        "fraud": 425,
+        "tp": 422,
+        "fp": 0,
+        "recall": 0.9929411764705882,
+        "fpr": null
+      },
+      "graph": {
+        "events": 425,
+        "fraud": 425,
+        "tp": 0,
+        "fp": 0,
+        "recall": 0.0,
+        "fpr": null
+      },
+      "combined": {
+        "events": 425,
+        "fraud": 425,
+        "tp": 422,
+        "fp": 0,
+        "recall": 0.9929411764705882,
+        "fpr": null
+      }
+    },
+    "CIRCULAR": {
+      "profile": {
+        "events": 1125,
+        "fraud": 1125,
+        "tp": 1062,
+        "fp": 0,
+        "recall": 0.944,
+        "fpr": null
+      },
+      "graph": {
+        "events": 1125,
+        "fraud": 1125,
+        "tp": 948,
+        "fp": 0,
+        "recall": 0.8426666666666667,
+        "fpr": null
+      },
+      "combined": {
+        "events": 1125,
+        "fraud": 1125,
+        "tp": 1113,
+        "fp": 0,
+        "recall": 0.9893333333333333,
+        "fpr": null
+      }
+    },
+    "MULE": {
+      "profile": {
+        "events": 110,
+        "fraud": 110,
+        "tp": 60,
+        "fp": 0,
+        "recall": 0.5454545454545454,
+        "fpr": null
+      },
+      "graph": {
+        "events": 110,
+        "fraud": 110,
+        "tp": 98,
+        "fp": 0,
+        "recall": 0.8909090909090909,
+        "fpr": null
+      },
+      "combined": {
+        "events": 110,
+        "fraud": 110,
+        "tp": 103,
+        "fp": 0,
+        "recall": 0.9363636363636364,
+        "fpr": null
+      }
+    },
+    "SOCIAL_ENG": {
+      "profile": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 1353,
+        "fp": 0,
+        "recall": 1.0,
+        "fpr": null
+      },
+      "graph": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 0,
+        "fp": 0,
+        "recall": 0.0,
+        "fpr": null
+      },
+      "combined": {
+        "events": 1353,
+        "fraud": 1353,
+        "tp": 1353,
+        "fp": 0,
+        "recall": 1.0,
+        "fpr": null
+      }
+    },
+    "STRUCTURING": {
+      "profile": {
+        "events": 7102,
+        "fraud": 7102,
+        "tp": 7083,
+        "fp": 0,
+        "recall": 0.9973246972683751,
+        "fpr": null
+      },
+      "graph": {
+        "events": 7102,
+        "fraud": 7102,
+        "tp": 0,
+        "fp": 0,
+        "recall": 0.0,
+        "fpr": null
+      },
+      "combined": {
+        "events": 7102,
+        "fraud": 7102,
+        "tp": 7083,
+        "fp": 0,
+        "recall": 0.9973246972683751,
+        "fpr": null
+      }
+    },
+    "VELOCITY": {
+      "profile": {
+        "events": 10614,
+        "fraud": 10614,
+        "tp": 10259,
+        "fp": 0,
+        "recall": 0.9665536084416808,
+        "fpr": null
+      },
+      "graph": {
+        "events": 10614,
+        "fraud": 10614,
+        "tp": 7,
+        "fp": 0,
+        "recall": 0.0006595063124175617,
+        "fpr": null
+      },
+      "combined": {
+        "events": 10614,
+        "fraud": 10614,
+        "tp": 10259,
+        "fp": 0,
+        "recall": 0.9665536084416808,
+        "fpr": null
+      }
+    }
+  },
+  "periods": [
+    {
+      "profile": {
+        "events": 1751260,
+        "fraud": 7592,
+        "tp": 7437,
+        "fp": 17727,
+        "recall": 0.9795837723919916,
+        "fpr": 0.010166499585930348
+      },
+      "graph": {
+        "events": 1751260,
+        "fraud": 7592,
+        "tp": 488,
+        "fp": 346,
+        "recall": 0.0642781875658588,
+        "fpr": 0.00019843227036339485
+      },
+      "combined": {
+        "events": 1751260,
+        "fraud": 7592,
+        "tp": 7496,
+        "fp": 18060,
+        "recall": 0.9873551106427819,
+        "fpr": 0.010357476308563327
+      }
+    },
+    {
+      "profile": {
+        "events": 1832503,
+        "fraud": 7494,
+        "tp": 7349,
+        "fp": 9587,
+        "recall": 0.9806511876167601,
+        "fpr": 0.005253124779110678
+      },
+      "graph": {
+        "events": 1832503,
+        "fraud": 7494,
+        "tp": 321,
+        "fp": 627,
+        "recall": 0.04283426741393114,
+        "fpr": 0.000343559949567372
+      },
+      "combined": {
+        "events": 1832503,
+        "fraud": 7494,
+        "tp": 7368,
+        "fp": 10200,
+        "recall": 0.9831865492393915,
+        "fpr": 0.005589013533631889
+      }
+    },
+    {
+      "profile": {
+        "events": 2043611,
+        "fraud": 6996,
+        "tp": 6770,
+        "fp": 9786,
+        "recall": 0.9676958261863923,
+        "fpr": 0.004805031878877451
+      },
+      "graph": {
+        "events": 2043611,
+        "fraud": 6996,
+        "tp": 244,
+        "fp": 997,
+        "recall": 0.03487707261292167,
+        "fpr": 0.0004895377869651358
+      },
+      "combined": {
+        "events": 2043611,
+        "fraud": 6996,
+        "tp": 6786,
+        "fp": 10753,
+        "recall": 0.9699828473413379,
+        "fpr": 0.005279839341259885
+      }
+    }
+  ],
+  "additional": {
+    "cycle": {
+      "fraud": 51,
+      "legitimate": 1
+    },
+    "fan_in": {
+      "fraud": 39,
+      "legitimate": 1794
+    },
+    "rapid_cashout": {
+      "fraud": 1,
+      "legitimate": 118
+    },
+    "shared_device": {
+      "fraud": 3,
+      "legitimate": 0
+    }
+  }
+}

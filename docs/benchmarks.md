@@ -133,3 +133,31 @@ C8 (network partition), C9 (disk full) and C11 (clock skew) need root,
 `CAP_NET_ADMIN`, a loopback mount or a host clock change and are reported as
 NOT_RUN with their reason. C1 and C4 were the two real defects found by the
 harness; both have fixes with regression coverage in the harness.
+
+## Category and SIM rule correction study
+
+Offline comparison using the 371,471 available synthetic feature rows in
+`data/eval/features.jsonl`, joined by event ID to events and labels.
+Model `lgbm-2026.11.1` scored the same rows with zero or vocabulary-encoded
+transaction type and channel. Go DecideWithFeatures applied default tier
+limits and empty lists. This partial sample ends during January 5 UTC.
+It is separate from the March replay. No real-world validation is implied.
+
+Each cell gives fraud alerts / legitimate alerts / fraud scoring at least 66.
+January 1–3 contains 658 fraud and 239,451 legitimate transactions.
+January 4–5 contains 545 fraud and 129,840 legitimate transactions.
+The 977 December 31 rows are excluded.
+
+| Variant | Jan 1–3 | Jan 4–5 | Jan 4–5 blocks |
+|---|---|---|---|
+| v1, zero categories | 547 / 3487 / 202 | 486 / 2162 / 137 | 11 |
+| v1, encoded | 554 / 3486 / 271 | 484 / 2162 / 185 | 14 |
+| v2, encoded | 554 / 3385 / 271 | 484 / 2099 / 185 | 14 |
+| v2, encoded, 75% ML | 577 / 3398 / 423 | 499 / 2109 / 371 | 171 |
+
+Score 66 excludes ties at the hold floor of 65. Only the weighted candidate
+had a legitimate score at or above 66, one on January 4–5. Actual actions
+include lower scores and exceed 1% FPR in all four variants. All observed
+blocks involved fraud labels. The weighted candidate was chosen after
+examining these windows. Use `rules/eval/weighted.json` on a fresh window
+before considering promotion, especially given the increase in blocks.

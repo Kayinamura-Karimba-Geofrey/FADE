@@ -1,8 +1,8 @@
 {
   "rule_set": "prod",
-  "version": 1,
+  "version": 2,
   "author": "rules@fade",
-  "changelog": "Phase 3 starter pack: velocity, structuring, ATO, mule, agent, circular and social-engineering coverage; thresholds tuned on replay-lite",
+  "changelog": "Exclude unknown SIM change times from the recent-change rule",
   "config": {
     "combiner": {
       "thresholds": {"step_up": 40, "hold": 65, "block": 85},
@@ -83,7 +83,7 @@
     },
     {
       "id": "R-ATO-001",
-      "name": "New device or recent SIM change",
+      "name": "New device after SIM change or SIM change within one hour",
       "enabled": true,
       "mode": "enforce",
       "weight": 25,
@@ -91,6 +91,7 @@
       "when": {"any": [
         {"all": [
           {"f": "new_device", "op": "==", "v": true},
+          {"f": "time_since_sim_change_min", "op": ">=", "v": 0},
           {"f": "time_since_sim_change_min", "op": "<", "v": 4320}
         ]},
         {"all": [

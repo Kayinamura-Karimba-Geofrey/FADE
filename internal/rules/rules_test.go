@@ -395,3 +395,34 @@ func randomCondition(rng *rand.Rand, depth int) Condition {
 	raw, _ := json.Marshal(value)
 	return Condition{F: name, Op: op, V: raw}
 }
+
+func TestSIMChangeWindow(t *testing.T) {
+	for _, path := range []string{"prod.json", "eval/rules-only.json", "eval/weighted.json"} {
+		raw, err := os.ReadFile(filepath.Join("../../rules", path))
+		if err != nil {
+			t.Fatal(err)
+		}
+		rs, err := Load(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, tc := range []struct {
+			minutes               int64
+			device, changed, want bool
+		}{
+			{-1, true, false, false}, {0, true, true, true}, {4319, true, true, true}, {4320, true, false, false}, {60, false, true, true}, {61, false, true, false},
+		} {
+			v := features.FeatureVector{TimeSinceSIMChange: tc.minutes, NewDevice: tc.device, SIMChanged72h: tc.changed}
+			res := rs.EvaluateNew(&v, baseCtx(&v))
+			fired := false
+			for _, hit := range res.Fired[:res.FiredCount] {
+				if hit.Rule.ID == "R-ATO-001" {
+					fired = true
+				}
+			}
+			if fired != tc.want {
+				t.Errorf("%s %+v: fired=%v", path, tc, fired)
+			}
+		}
+	}
+}

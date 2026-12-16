@@ -9,7 +9,7 @@ import pyarrow.parquet as pq
 from ml.config import load_vocab
 
 
-def extract(root, dest):
+def extract(root, dest, profiles=None):
     labels = pq.read_table(
         root / "labels.parquet", columns=["event_id", "label", "scenario"]
     ).to_pandas()
@@ -36,6 +36,8 @@ def extract(root, dest):
         "recipient.first_seen_by_sender",
         "recipient.is_agent",
     ]
+    if profiles is not None:
+        cols.extend(profiles.extra)
     dest.mkdir(parents=True, exist_ok=False)
     for i, b in enumerate(
         pq.ParquetFile(root / "events.parquet").iter_batches(100000, columns=cols)
@@ -88,6 +90,8 @@ def extract(root, dest):
         for key in ["channel", "txn_type"]:
             x[key] = d[key].map(vocab[key])
         x["hour"] = (ts // 3600 + 2) % 24
+        if profiles is not None:
+            profiles.enrich(x, d, ts)
         if x.isna().any().any():
             raise ValueError(x.isna().sum())
         x = x.astype("float32")
@@ -224,7 +228,7 @@ def manifests(train_root, eval_root):
     return info
 
 
-def main():
+def main(profile_factory=lambda: None):
     import argparse
     import json
 
@@ -235,10 +239,10 @@ def main():
     args = parser.parse_args()
     sources = manifests(args.train, args.eval)
     args.out.mkdir(parents=True, exist_ok=False)
-    extract(args.train, args.out / "fit")
+    extract(args.train, args.out / "fit", profile_factory())
     validate_cache(args.out / "fit", sources[0])
     threshold = train(args.out / "fit", args.out)
-    extract(args.eval, args.out / "test")
+    extract(args.eval, args.out / "test", profile_factory())
     validate_cache(args.out / "test", sources[1])
     result = evaluate(args.out / "test", args.out, threshold)
     result["sources"] = sources

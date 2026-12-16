@@ -529,14 +529,12 @@ func (p *Pipeline) degraded(ctx context.Context, ev *events.Event, cause string,
 	if rs == nil {
 		rs = rules.EmptyRuleSet()
 	}
-	mode := "open"
+	mode := rules.FailStepUp
 	if !rs.Empty {
 		if m, ok := rs.FailMode[ev.TxnType]; ok {
 			mode = m
 		} else if m, ok := rs.FailMode["default"]; ok {
 			mode = m
-		} else {
-			mode = rules.FailStepUp
 		}
 	}
 	decision := rules.Allow

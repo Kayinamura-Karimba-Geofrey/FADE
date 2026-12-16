@@ -493,3 +493,11 @@ func TestDecisionAllocationBudget(t *testing.T) {
 		t.Fatalf("allocations per request %.0f >= 52", allocs)
 	}
 }
+
+func TestMissingRulesDuringFeatureOutage(t *testing.T) {
+	p, _ := newPipeline(t, loadManager(t, rulesTemplate, 1), &fakeFeatures{}, nil, NewMemoryIdempotency(), DefaultConfig())
+	dec := p.degraded(context.Background(), testEvent(), "redis", Options{}, nil)
+	if !dec.Degraded || dec.Decision != rules.StepUp {
+		t.Fatalf("unexpected fallback: %+v", dec)
+	}
+}

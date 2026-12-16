@@ -1,0 +1,24 @@
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'fade_decisions_total{degraded="true",decision="STEP_UP"}'
+        values: '0+2x10'
+      - series: 'fade_decisions_total{degraded="false",decision="ALLOW"}'
+        values: '0+98x10'
+      - series: 'fade_persist_batches_total{result="retrying"}'
+        values: '0 0 0 0 1 1 1 1 1 1 1'
+    promql_expr_test:
+      - expr: 'count(ALERTS{alertname="DegradedDecisionsWithPersistenceFailure",alertstate="firing"}) or vector(0)'
+        eval_time: 3m
+        exp_samples: [{labels: '{}', value: 0}]
+      - expr: 'count(ALERTS{alertname="DegradedDecisionsWithPersistenceFailure",alertstate="firing"})'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="DegradedDecisionRateHigh",alertstate="firing"})'
+        eval_time: 5m
+        exp_samples: [{labels: '{}', value: 1}]
+      - expr: 'count(ALERTS{alertname="DegradedDecisionsWithPersistenceFailure",alertstate="firing"}) or vector(0)'
+        eval_time: 10m
+        exp_samples: [{labels: '{}', value: 0}]

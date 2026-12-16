@@ -140,3 +140,25 @@ groups:
         annotations:
           summary: "A replay promotion gate refused a candidate"
           description: "Expected during evaluation; review the failing checks in gate.json."
+
+  - name: fade-compound-failures
+    interval: 15s
+    rules:
+      - alert: DegradedDecisionsWithPersistenceFailure
+        expr: |
+          (sum(increase(fade_decisions_total{degraded="true"}[5m])) > 0)
+          and
+          (sum(increase(fade_persist_batches_total{result=~"retrying|error|corrupt"}[5m])) > 0)
+        labels: { severity: critical, service: decision-api }
+        annotations:
+          summary: Decisions are degraded while storage is failing
+          description: Check feature and scorer health, database connectivity and spool space. Preserve pending records before restarting workers.
+      - alert: DegradedDecisionRateHigh
+        expr: |
+          sum(rate(fade_decisions_total{degraded="true"}[5m]))
+            / sum(rate(fade_decisions_total[5m])) > 0.01
+        for: 2m
+        labels: { severity: warning, service: decision-api }
+        annotations:
+          summary: More than one percent of decisions are degraded
+          description: Inspect fail policy counts by cause and mode, Redis health and scorer breaker state.

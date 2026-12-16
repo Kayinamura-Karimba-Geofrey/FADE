@@ -57,3 +57,9 @@ def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
         "allowed": 0,
         "below_budget_threshold": 1,
     }
+    assert result["configs"]["combined"]["legitimate_by_action"] == {
+        "ALLOW": 0,
+        "STEP_UP": 0,
+        "HOLD": 1,
+        "BLOCK": 0,
+    }

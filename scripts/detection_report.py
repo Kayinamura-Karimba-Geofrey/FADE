@@ -157,6 +157,10 @@ def main() -> int:
             "alerts": int(alert.sum()),
             "tp": tp,
             "fp": fp,
+            "legitimate_by_action": {
+                action: int((legit.decision == action).sum())
+                for action in ("ALLOW", "STEP_UP", "HOLD", "BLOCK")
+            },
             "fn": fn,
             "tn": tn,
             "recall": point(tp, len(fraud)),

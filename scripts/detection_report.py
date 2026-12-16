@@ -223,6 +223,8 @@ def main() -> int:
         fpr = (group.decision != "ALLOW").mean()
         fairness[segment] = {
             "fpr": fpr,
+            "ci95": wilson(int((group.decision != "ALLOW").sum()), len(group)),
+            "above_double_overall": bool(fpr > 2 * overall_fpr),
             "n": len(group),
             "ratio_to_overall": (fpr / overall_fpr) if overall_fpr else None,
         }
@@ -288,6 +290,20 @@ def main() -> int:
         "mcnemar_baseline_vs_combined": mcn,
         "fpr_budget": args.fpr_budget,
     }
+    if "account_age_days" in combined_rows:
+        young = combined_rows[combined_rows.account_age_days.between(0, 6)]
+        positives = young[young.label == "FRAUD"]
+        negatives = young[young.label == "LEGIT"]
+        payload["robustness"]["cold_start"] = {
+            "events": len(young),
+            "recall": point(int((positives.decision != "ALLOW").sum()), len(positives))
+            if len(positives)
+            else None,
+            "fpr": point(int((negatives.decision != "ALLOW").sum()), len(negatives))
+            if len(negatives)
+            else None,
+            "note": "Sender account age under seven days at event time.",
+        }
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(payload, indent=2) + "\n")

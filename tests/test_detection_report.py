@@ -40,6 +40,7 @@ def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
                 "segment": ["urban"] * 4,
                 "decision": ["ALLOW", "ALLOW", "HOLD", "HOLD"],
                 "risk": [0, 0, 80, 80],
+                "account_age_days": [6, 7] * 2,
                 "event_time_ms": [1000, 2000] * 2,
             }
         ),
@@ -51,6 +52,9 @@ def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
 
     assert main() == 0
     result = json.loads(report.read_text())
+    cold = result["robustness"]["cold_start"]
+    assert cold["events"] == 1 and cold["recall"]["point"] == 1 and cold["fpr"] is None
+    assert result["fairness"]["segments"]["urban"]["above_double_overall"] is False
     assert result["mcnemar_baseline_vs_combined"]["combined_only"] == 1
     assert result["configs"]["combined"]["fp"] == 1
     assert result["configs"]["combined"]["scenario_misses"]["VELOCITY"] == {

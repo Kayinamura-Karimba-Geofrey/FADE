@@ -108,21 +108,22 @@ type Engine struct {
 
 // decisionRow is the per-decision parquet contract.
 type decisionRow struct {
-	ConfigLabel string `parquet:"config_label"`
-	EventID     string `parquet:"event_id"`
-	AccountID   string `parquet:"account_id"`
-	Label       string `parquet:"label"`
-	Scenario    string `parquet:"scenario"`
-	Segment     string `parquet:"segment"`
-	Decision    string `parquet:"decision"`
-	Risk        int64  `parquet:"risk"`
-	RuleScore   int64  `parquet:"rule_score"`
-	MLScore     int64  `parquet:"ml_score"`
-	FiredRules  string `parquet:"fired_rules"`
-	ShadowRules string `parquet:"shadow_rules"`
-	Reasons     string `parquet:"reasons"`
-	Amount      int64  `parquet:"amount"`
-	EventTimeMS int64  `parquet:"event_time_ms"`
+	ConfigLabel    string `parquet:"config_label"`
+	EventID        string `parquet:"event_id"`
+	AccountID      string `parquet:"account_id"`
+	AccountAgeDays int64  `parquet:"account_age_days"`
+	Label          string `parquet:"label"`
+	Scenario       string `parquet:"scenario"`
+	Segment        string `parquet:"segment"`
+	Decision       string `parquet:"decision"`
+	Risk           int64  `parquet:"risk"`
+	RuleScore      int64  `parquet:"rule_score"`
+	MLScore        int64  `parquet:"ml_score"`
+	FiredRules     string `parquet:"fired_rules"`
+	ShadowRules    string `parquet:"shadow_rules"`
+	Reasons        string `parquet:"reasons"`
+	Amount         int64  `parquet:"amount"`
+	EventTimeMS    int64  `parquet:"event_time_ms"`
 }
 
 // deltaRow is the per-changed-event parquet contract.
@@ -359,7 +360,8 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 					}
 					rows[i][j] = decisionRow{
 						ConfigLabel: r.label, EventID: p.ev.EventID, AccountID: p.ev.Sender.AccountID,
-						Label: mevs[j].Label, Scenario: mevs[j].Scenario, Segment: mevs[j].Segment,
+						AccountAgeDays: int64(p.ev.Sender.AccountAgeDays),
+						Label:          mevs[j].Label, Scenario: mevs[j].Scenario, Segment: mevs[j].Segment,
 						Decision: string(out.Decision), Risk: int64(out.Risk), RuleScore: int64(out.RuleScore),
 						MLScore: mlScore(out.MLScore), FiredRules: strings.Join(out.Fired, ","),
 						ShadowRules: strings.Join(out.Shadow, ","), Reasons: strings.Join(out.Reasons, "; "),

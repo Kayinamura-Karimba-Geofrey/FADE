@@ -106,6 +106,8 @@ def detection_table() -> list[str]:
     configs = data.get("configs", {})
     best = configs.get("combined", {})
     cold = data.get("robustness", {}).get("cold_start", {}).get("recall")
+    if isinstance(cold, dict):
+        cold = cold.get("point")
     cold_text = f"{cold:.1%}" if cold is not None else "n/a (not identified in partial window)"
     rfpr = best.get("recall_at_fpr", {})
     ci = rfpr.get("ci95", [0, 0])

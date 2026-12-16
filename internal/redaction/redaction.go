@@ -171,9 +171,12 @@ func ScanJSON(v any) ([]string, error) {
 			// Deterministic order keeps error messages stable.
 			sortStrings(keys)
 			for _, k := range keys {
-				next := k
+				next := Redact(k)
 				if prefix != "" {
-					next = prefix + "." + k
+					next = prefix + "." + next
+				}
+				if !Clean(k) {
+					paths = append(paths, next)
 				}
 				if err := walk(next, n[k]); err != nil {
 					return err

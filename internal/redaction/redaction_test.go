@@ -95,3 +95,13 @@ func TestLuhn(t *testing.T) {
 		t.Fatal("invalid card accepted")
 	}
 }
+
+func TestPrivateMapKey(t *testing.T) {
+	const key = "alice@example.org"
+	for _, value := range []string{"safe", key} {
+		err := CheckJSON(map[string]any{"nested": map[string]any{key: value}})
+		if err == nil || strings.Contains(err.Error(), key) {
+			t.Fatalf("unsafe error: %v", err)
+		}
+	}
+}

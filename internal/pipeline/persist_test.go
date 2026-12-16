@@ -209,6 +209,17 @@ func TestDrainSpoolSkipsCorruptLines(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(dir, spoolFile)); !errors.Is(err, os.ErrNotExist) {
 		t.Fatal("spool file must be removed after drain")
 	}
+	files, err := filepath.Glob(a.spoolPath() + ".corrupt-*")
+	if err != nil || len(files) != 1 {
+		t.Fatal("missing quarantine", err)
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil || !bytes.Contains(data, []byte("{not json}")) {
+		t.Fatal("lost corrupt evidence", err)
+	}
+	if err := a.drainSpool(context.Background()); err != nil || store.count() != 1 {
+		t.Fatal("quarantine replayed", err)
+	}
 }
 
 func TestListCacheAddDeleteAndCheck(t *testing.T) {

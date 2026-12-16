@@ -321,6 +321,7 @@ func (a *AsyncPersister) drainSegment(ctx context.Context, path string) error {
 		batch = batch[:0]
 		return nil
 	}
+	corrupt := false
 	for sc.Scan() {
 		var rec StoredDecision
 		if len(sc.Bytes()) == 0 {
@@ -328,6 +329,7 @@ func (a *AsyncPersister) drainSegment(ctx context.Context, path string) error {
 		}
 		if err := json.Unmarshal(sc.Bytes(), &rec); err != nil || rec.Decision == nil || rec.Decision.DecisionID == "" {
 			a.logger.Error("invalid decision spool record", "error", err, "segment", filepath.Base(path))
+			corrupt = true
 			a.reportBatch("corrupt")
 			continue
 		}
@@ -347,6 +349,15 @@ func (a *AsyncPersister) drainSegment(ctx context.Context, path string) error {
 		return err
 	}
 	_ = f.Close()
+	if corrupt {
+		// Keep the original segment for reconciliation after draining valid records.
+		target := path + ".corrupt-" + NewDecisionID(time.Now())
+		if err := os.Rename(path, target); err != nil {
+			return err
+		}
+		a.logger.Error("spool segment quarantined for reconciliation", "segment", filepath.Base(target))
+		return nil
+	}
 	if err := os.Remove(path); err != nil {
 		return err
 	}

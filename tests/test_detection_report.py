@@ -63,3 +63,13 @@ def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
         "HOLD": 1,
         "BLOCK": 0,
     }
+    import pytest
+
+    assert result["dataset"]["source_declared"] == "unspecified"
+    monkeypatch.setattr(sys, "argv", sys.argv + ["--min-days", "90"])
+    with pytest.raises(SystemExit):
+        main()
+    monkeypatch.setattr(sys, "argv", sys.argv[:-2])
+    pq.write_table(pq.read_table(decisions).slice(0, 3), decisions)
+    with pytest.raises(SystemExit):
+        main()

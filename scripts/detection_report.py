@@ -103,6 +103,12 @@ def utc_milliseconds(value: str) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--decisions", required=True)
+    ap.add_argument(
+        "--source",
+        choices=["synthetic", "external", "shadow", "unspecified"],
+        default="unspecified",
+    )
+    ap.add_argument("--min-days", type=int, default=1)
     ap.add_argument("--dataset", default="data/eval")
     ap.add_argument("--out", required=True)
     ap.add_argument("--fpr-budget", type=float, default=0.01)
@@ -137,6 +143,25 @@ def main() -> int:
     missing = required - set(table.columns)
     if missing:
         raise SystemExit(f"decisions file missing columns: {sorted(missing)}")
+
+    if table[list(required - {"scenario", "segment"})].isna().any().any():
+        ap.error("missing required decision values")
+    if (
+        not table.label.isin(["FRAUD", "LEGIT"]).all()
+        or not table.decision.isin(["ALLOW", "STEP_UP", "HOLD", "BLOCK"]).all()
+        or not table.risk.between(0, 100).all()
+    ):
+        ap.error("invalid label, action or risk")
+    if table.duplicated(["config_label", "event_id"]).any():
+        ap.error("duplicate event within configuration")
+    reference = None
+    for _, group in table.groupby("config_label"):
+        inputs = group.set_index("event_id")[
+            ["label", "event_time_ms", "scenario", "segment"]
+        ].sort_index()
+        if reference is not None and not inputs.equals(reference):
+            ap.error("configurations must score identical labelled events")
+        reference = inputs
 
     configs: dict[str, dict] = {}
     alerts_by_config: dict[str, dict[str, bool]] = {}
@@ -215,6 +240,13 @@ def main() -> int:
 
     span_start = int(table.event_time_ms.min())
     span_end = int(table.event_time_ms.max())
+    days = table.event_time_ms // 86_400_000
+    if (
+        args.min_days < 1
+        or days.nunique() < args.min_days
+        or (args.min_days > 1 and days.nunique() != days.max() - days.min() + 1)
+    ):
+        ap.error("insufficient contiguous UTC days with scored events")
     manifest = Path(args.dataset) / "manifest.json"
     with Path(args.decisions).open("rb") as decisions_file:
         decisions_hash = hashlib.file_digest(decisions_file, "sha256").hexdigest()
@@ -222,6 +254,8 @@ def main() -> int:
         "generated_at": datetime.now(UTC).isoformat(),
         "dataset": {
             "name": str(Path(args.dataset)),
+            "source_declared": args.source,
+            "utc_days_with_events": int(days.nunique()),
             "manifest_sha256": hashlib.sha256(manifest.read_bytes()).hexdigest()
             if manifest.exists()
             else None,

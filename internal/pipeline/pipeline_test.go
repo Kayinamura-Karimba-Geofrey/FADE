@@ -501,3 +501,30 @@ func TestMissingRulesDuringFeatureOutage(t *testing.T) {
 		t.Fatalf("unexpected fallback: %+v", dec)
 	}
 }
+
+type categoryProbe struct{ observed chan [2]int64 }
+
+func (s categoryProbe) Score(_ context.Context, v *features.FeatureVector) (rules.MLResult, error) {
+	s.observed <- [2]int64{v.TxnTypeCode, v.ChannelCode}
+	return rules.MLResult{Status: rules.MLOK}, nil
+}
+func TestModelReceivesEventCategories(t *testing.T) {
+	p, _ := newPipeline(t, loadManager(t, rulesTemplate, 1), &fakeFeatures{status: features.StatusOK}, nil, NewMemoryIdempotency(), DefaultConfig())
+	probe := categoryProbe{make(chan [2]int64, 2)}
+	p.scorer = probe
+	ctx := context.Background()
+	if _, err := p.Decide(ctx, testEvent(), Options{}); err != nil {
+		t.Fatal(err)
+	}
+	p.DecideWithFeatures(ctx, testEvent(), features.FeatureVector{}, Options{})
+	for range 2 {
+		select {
+		case got := <-probe.observed:
+			if got != [2]int64{7, 3} {
+				t.Fatal(got)
+			}
+		case <-time.After(time.Second):
+			t.Fatal("missing score request")
+		}
+	}
+}

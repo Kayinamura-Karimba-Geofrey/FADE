@@ -313,6 +313,8 @@ func (p *Pipeline) evaluate(ctx context.Context, ev *events.Event, vector featur
 		return dec
 	}
 
+	scoring.SetCategories(&vector, ev.TxnType, ev.Channel)
+
 	// Start ML prediction in parallel with rule evaluation.
 	type mlOutcome struct {
 		result rules.MLResult
@@ -500,8 +502,6 @@ func (p *Pipeline) evaluate(ctx context.Context, ev *events.Event, vector featur
 // Replay uses it to compute features once per event and share them across all
 // configs. It never reads or writes idempotency state and never persists.
 func (p *Pipeline) DecideWithFeatures(ctx context.Context, ev *events.Event, vector features.FeatureVector, opts Options) *Decision {
-	vector.TxnTypeCode = int64(scoring.EncodeTxnType(ev.TxnType))
-	vector.ChannelCode = int64(scoring.EncodeChannel(ev.Channel))
 	return p.evaluate(ctx, ev, vector, opts)
 }
 

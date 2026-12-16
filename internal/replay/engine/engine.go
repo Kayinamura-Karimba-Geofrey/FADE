@@ -269,6 +269,7 @@ func (e *Engine) runDataset(ctx context.Context, ds *dataset.Dataset, opts Optio
 		if len(modelVersions) > 0 {
 			vectors := make([]*features.FeatureVector, len(buffer))
 			for i, p := range buffer {
+				scoring.SetCategories(&p.vector, p.ev.TxnType, p.ev.Channel)
 				vectors[i] = &p.vector
 			}
 			versions := make([]string, 0, len(modelVersions))

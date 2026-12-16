@@ -105,6 +105,7 @@ func (e *Engine) runSnapshot(ctx context.Context, ds *dataset.Dataset, opts Opti
 			accs["baseline"].SkippedInvalid++
 			continue
 		}
+		scoring.SetCategories(&vector, ev.TxnType, ev.Channel)
 		label := ds.Label(ev.EventID)
 		mev := metrics.Event{
 			EventID: ev.EventID, AccountID: ev.Sender.AccountID,
@@ -142,7 +143,8 @@ func (e *Engine) runSnapshot(ctx context.Context, ds *dataset.Dataset, opts Opti
 			accs[r.label].Add(mev, out, r.resolved.Combiner)
 			if err := dw.Write(decisionRow{
 				ConfigLabel: r.label, EventID: ev.EventID, AccountID: ev.Sender.AccountID,
-				Label: label.Label, Scenario: label.Scenario, Segment: mev.Segment,
+				AccountAgeDays: int64(ev.Sender.AccountAgeDays),
+				Label:          label.Label, Scenario: label.Scenario, Segment: mev.Segment,
 				Decision: string(out.Decision), Risk: int64(out.Risk), RuleScore: int64(out.RuleScore),
 				MLScore: mlScore(out.MLScore), FiredRules: join(out.Fired),
 				ShadowRules: join(out.Shadow), Reasons: join(out.Reasons),

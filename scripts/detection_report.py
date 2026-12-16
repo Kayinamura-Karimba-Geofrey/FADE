@@ -166,11 +166,19 @@ def main() -> int:
                 legit.risk.tolist(), fraud.risk.tolist(), args.fpr_budget
             ),
             "per_scenario": {},
+            "scenario_misses": {},
             "per_day": {},
         }
         for scenario, group in fraud.groupby("scenario"):
             caught = int((group.decision != "ALLOW").sum())
             configs[name]["per_scenario"][scenario] = point(caught, len(group))
+            cutoff = configs[name]["recall_at_fpr"]["threshold"]
+            configs[name]["scenario_misses"][scenario] = {
+                "allowed": len(group) - caught,
+                "below_budget_threshold": int((group.risk < cutoff).sum())
+                if cutoff is not None
+                else None,
+            }
         for day, group in rows.groupby(rows.event_time_ms // 86_400_000):
             f = group[group.label == "FRAUD"]
             configs[name]["per_day"][str(int(day))] = point(

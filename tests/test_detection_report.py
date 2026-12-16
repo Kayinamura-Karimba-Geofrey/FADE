@@ -53,3 +53,7 @@ def test_paired_detection_comparison_counts_only_fraud(tmp_path, monkeypatch):
     result = json.loads(report.read_text())
     assert result["mcnemar_baseline_vs_combined"]["combined_only"] == 1
     assert result["configs"]["combined"]["fp"] == 1
+    assert result["configs"]["combined"]["scenario_misses"]["VELOCITY"] == {
+        "allowed": 0,
+        "below_budget_threshold": 1,
+    }

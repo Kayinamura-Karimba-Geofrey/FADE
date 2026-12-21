@@ -161,11 +161,12 @@ func run() error {
 	var mlScorer rules.Scorer = rules.NoopScorer{}
 	if cfg.MLScorerURL != "" {
 		mlScorer = scoring.New(scoring.Config{
-			BaseURL:     cfg.MLScorerURL,
-			Timeout:     50 * time.Millisecond,
-			BatchSize:   32,
-			BatchWindow: 2 * time.Millisecond,
-			Metrics:     metrics,
+			BaseURL:      cfg.MLScorerURL,
+			Timeout:      50 * time.Millisecond,
+			BatchSize:    32,
+			BatchWorkers: envInt("ML_BATCH_WORKERS", 1),
+			BatchWindow:  2 * time.Millisecond,
+			Metrics:      metrics,
 		})
 	}
 	p := pipeline.New(pipeline.Deps{

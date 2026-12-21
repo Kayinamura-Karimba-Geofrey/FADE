@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"sync"
 	"time"
 
@@ -66,10 +65,11 @@ type Config struct {
 	ExpectedModelVersion string
 	// BatchSize > 1 enables micro-batching of concurrent single-row calls; the
 	// window bounds the added latency.
-	BatchSize   int
-	BatchWindow time.Duration
-	Metrics     *obs.Metrics
-	Now         func() time.Time
+	BatchWorkers int
+	BatchSize    int
+	BatchWindow  time.Duration
+	Metrics      *obs.Metrics
+	Now          func() time.Time
 }
 
 // Client is an HTTP scorer with a circuit breaker.
@@ -89,8 +89,9 @@ type Client struct {
 	probeInFlight bool
 
 	// rolling samples over 10s
-	samples      []sample
-	sampleWindow time.Duration
+	samples        []sample
+	slow, failures int
+	sampleWindow   time.Duration
 
 	metrics *obs.Metrics
 
@@ -138,7 +139,7 @@ func New(cfg Config) *Client {
 		c.metrics.MLBreakerState.Set(0)
 	}
 	if cfg.BatchSize > 1 {
-		c.batch = newMicroBatcher(c, cfg.BatchSize, cfg.BatchWindow, NewBatchClient(cfg.BaseURL, cfg.Timeout))
+		c.batch = newMicroBatcher(c, cfg.BatchSize, cfg.BatchWindow, NewBatchClient(cfg.BaseURL, cfg.Timeout), cfg.BatchWorkers)
 	}
 	return c
 }
@@ -188,13 +189,22 @@ func (c *Client) record(ok bool, latency time.Duration) {
 	// rolling samples
 	c.samples = append(c.samples, sample{at: now, latency: latency, ok: ok})
 	cutoff := now.Add(-c.sampleWindow)
-	kept := c.samples[:0]
-	for _, s := range c.samples {
-		if s.at.After(cutoff) {
-			kept = append(kept, s)
-		}
+	if !ok {
+		c.failures++
 	}
-	c.samples = kept
+	if latency > 30*time.Millisecond {
+		c.slow++
+	}
+	for len(c.samples) > 0 && !c.samples[0].at.After(cutoff) {
+		old := c.samples[0]
+		if !old.ok {
+			c.failures--
+		}
+		if old.latency > 30*time.Millisecond {
+			c.slow--
+		}
+		c.samples = c.samples[1:]
+	}
 
 	if ok {
 		c.consecutive = 0
@@ -204,6 +214,7 @@ func (c *Client) record(ok bool, latency time.Duration) {
 			c.halfOpen = false
 			c.probeInFlight = false
 			c.samples = nil
+			c.slow, c.failures = 0, 0
 			if c.metrics != nil {
 				c.metrics.MLBreakerState.Set(0)
 				c.metrics.MLBreakerTransitions.Inc()
@@ -245,27 +256,12 @@ func (c *Client) rollingTrippedLocked() (bool, string) {
 	if len(c.samples) < 50 {
 		return false, ""
 	}
-	// error ratio
-	errs := 0
-	for _, s := range c.samples {
-		if !s.ok {
-			errs++
-		}
-	}
-	if float64(errs)/float64(len(c.samples)) > 0.20 {
+	if c.failures*5 > len(c.samples) {
 		return true, "error_ratio"
 	}
-	// p95 latency
-	lats := make([]time.Duration, 0, len(c.samples))
-	for _, s := range c.samples {
-		lats = append(lats, s.latency)
-	}
-	sort.Slice(lats, func(i, j int) bool { return lats[i] < lats[j] })
-	idx := int(0.95 * float64(len(lats)))
-	if idx >= len(lats) {
-		idx = len(lats) - 1
-	}
-	if lats[idx] > 30*time.Millisecond {
+	// The old sorted sample at index floor(.95*n) exceeds 30ms
+	// exactly when the number at or below 30ms is at most that index.
+	if len(c.samples)-c.slow <= int(.95*float64(len(c.samples))) {
 		return true, "p95"
 	}
 	return false, ""

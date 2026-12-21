@@ -25,10 +25,12 @@ type microBatcher struct {
 	window time.Duration
 	reqs   chan *batchCall
 
-	once sync.Once
+	once  sync.Once
+	slots chan struct{}
 }
 
 type batchCall struct {
+	ctx    context.Context
 	vector *features.FeatureVector
 	out    chan batchOutcome
 }
@@ -38,7 +40,7 @@ type batchOutcome struct {
 	err    error
 }
 
-func newMicroBatcher(client *Client, max int, window time.Duration, batch *BatchClient) *microBatcher {
+func newMicroBatcher(client *Client, max int, window time.Duration, batch *BatchClient, workers int) *microBatcher {
 	if max < 2 {
 		max = 32
 	}
@@ -47,6 +49,7 @@ func newMicroBatcher(client *Client, max int, window time.Duration, batch *Batch
 	}
 	return &microBatcher{
 		client: client,
+		slots:  make(chan struct{}, maxWorkers(workers)),
 		batch:  batch,
 		max:    max,
 		window: window,
@@ -59,7 +62,11 @@ func newMicroBatcher(client *Client, max int, window time.Duration, batch *Batch
 // existing single-request client contract (breaker, timeout, model pinning).
 func (b *microBatcher) score(ctx context.Context, fv *features.FeatureVector) (rules.MLResult, error) {
 	b.once.Do(func() { go b.loop() })
-	call := &batchCall{vector: fv, out: make(chan batchOutcome, 1)}
+	var snapshot features.FeatureVector
+	if fv != nil {
+		snapshot = *fv
+	}
+	call := &batchCall{ctx: ctx, vector: &snapshot, out: make(chan batchOutcome, 1)}
 	select {
 	case b.reqs <- call:
 	case <-ctx.Done():
@@ -79,6 +86,9 @@ func (b *microBatcher) loop() {
 		if !ok {
 			return
 		}
+		if first.ctx.Err() != nil {
+			continue
+		}
 		batch := []*batchCall{first}
 		timer := time.NewTimer(b.window)
 	collect:
@@ -94,11 +104,26 @@ func (b *microBatcher) loop() {
 			}
 		}
 		timer.Stop()
-		b.flush(batch)
+		b.slots <- struct{}{}
+		go func(calls []*batchCall) {
+			defer func() { <-b.slots }()
+			b.flush(calls)
+		}(batch)
 	}
 }
 
 func (b *microBatcher) flush(batch []*batchCall) {
+	// Drop expired requests before spending scorer capacity on them.
+	live := batch[:0]
+	for _, call := range batch {
+		if call.ctx.Err() == nil {
+			live = append(live, call)
+		}
+	}
+	batch = live
+	if len(batch) == 0 {
+		return
+	}
 	if len(batch) == 1 {
 		// A lone request costs the same either way; skip the batch endpoint.
 		res, err := b.client.call(context.Background(), batch[0].vector, false)
@@ -126,3 +151,5 @@ func (b *microBatcher) flush(batch []*batchCall) {
 		call.out <- batchOutcome{result: results[i]}
 	}
 }
+
+func maxWorkers(n int) int { return min(16, max(1, n)) }

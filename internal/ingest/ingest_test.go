@@ -23,6 +23,7 @@ import (
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/events"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/features"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/obs"
+	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/pipeline"
 )
 
 var (
@@ -531,5 +532,49 @@ func TestConsumerEmptyAndCanceledRetry(t *testing.T) {
 	rec := &kgo.Record{Topic: "txn.raw", Partition: 0, Offset: 1}
 	if err := consumer.processWithRetry(ctx, rec); err == nil {
 		t.Fatal("canceled retry returned nil")
+	}
+}
+
+type stubDecider struct{ err error }
+
+func (s stubDecider) Decide(context.Context, *events.Event, pipeline.Options) (*pipeline.Decision, error) {
+	return nil, s.err
+}
+
+func TestDecisionModeDeadLettersPermanentFailures(t *testing.T) {
+	valid := eventJSON("01M6ZW06807TFTK1P7CPF6Q3AT", "2026-11-09T10:00:00.000Z", "acct_000001", "acct_000002", 5000, "P2P_SEND")
+	cases := []struct {
+		name   string
+		err    error
+		reason events.Reason
+	}{
+		{"late", &pipeline.Error{Kind: "EVENT_LATE", Status: 422}, events.ReasonLate},
+		{"conflicting payload", pipeline.ErrIdempotencyConflict, events.ReasonDuplicate},
+		{"overload is retried", pipeline.ErrShed, ""},
+		{"in flight is retried", pipeline.ErrIdempotencyInFlight, ""},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			pub := &capturePublisher{}
+			processor, _, _, _ := newProcessor(t, pub, "")
+			processor.SetDecider(stubDecider{err: c.err})
+			err := processor.Handle(context.Background(), recWithValue(valid))
+			if c.reason == "" {
+				if err == nil || len(pub.records) != 0 {
+					t.Fatalf("err=%v records=%d, want a retry", err, len(pub.records))
+				}
+				return
+			}
+			if err != nil || len(pub.records) != 1 || pub.records[0].topic != "txn.dead" {
+				t.Fatalf("err=%v records=%+v", err, pub.records)
+			}
+			var payload DLQPayload
+			if err := json.Unmarshal(pub.records[0].value, &payload); err != nil {
+				t.Fatal(err)
+			}
+			if payload.Reason != string(c.reason) {
+				t.Fatalf("reason=%s want %s", payload.Reason, c.reason)
+			}
+		})
 	}
 }

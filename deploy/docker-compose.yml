@@ -24,6 +24,7 @@ volumes:
   redisdata:
   redpandadata:
   decision_spool:
+  worker_spool:
   promdata:
   grafana_data:
 
@@ -218,6 +219,15 @@ services:
       FEATURE_CONFIG: /etc/fade/features.yaml
       WORKER_HTTP_ADDR: ":8083"
       LOG_LEVEL: info
+      # DECIDE=true also decides txn.raw events. It needs migrated Postgres.
+      DECIDE: ${DECIDE:-false}
+      ML_SCORER_URL: http://ml-scorer:8000
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-fade}
+      POSTGRES_USER: ${POSTGRES_USER:-fade}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+    volumes:
+      - worker_spool:/var/lib/fade/spool
     ports:
       - "127.0.0.1:8083:8083"
     healthcheck:

@@ -130,9 +130,17 @@ func (p *Processor) handleDecision(ctx context.Context, rec *kgo.Record, ev *eve
 	dec, err := p.decider.Decide(ctx, ev, pipeline.Options{IdempotencyKey: ev.EventID, IncludeFeatures: true})
 	if err != nil {
 		var pe *pipeline.Error
-		if errors.As(err, &pe) && pe.Kind == "DUPLICATE_EVENT" {
-			p.metrics.Events.WithLabelValues("duplicate").Inc()
-			return nil
+		if errors.As(err, &pe) {
+			switch pe.Kind {
+			case "DUPLICATE_EVENT":
+				p.metrics.Events.WithLabelValues("duplicate").Inc()
+				return nil
+			// Retrying these can never succeed and would stall the partition.
+			case "EVENT_LATE":
+				return p.rejectDecision(ctx, rec, ev, "late", events.ReasonLate, pe.Message)
+			case pipeline.KindIdemConflict:
+				return p.rejectDecision(ctx, rec, ev, "duplicate", events.ReasonDuplicate, pe.Message)
+			}
 		}
 		p.metrics.Events.WithLabelValues("error").Inc()
 		return fmt.Errorf("decide %s: %w", ev.EventID, err)
@@ -155,7 +163,16 @@ func (p *Processor) handleDecision(ctx context.Context, rec *kgo.Record, ev *eve
 		p.metrics.FeatureOutput.Inc()
 	}
 	p.metrics.Events.WithLabelValues("ok").Inc()
-	_ = rec
+	return nil
+}
+
+func (p *Processor) rejectDecision(ctx context.Context, rec *kgo.Record, ev *events.Event,
+	metric string, reason events.Reason, detail string) error {
+	if err := p.deadLetter(ctx, rec, ev, reason, detail); err != nil {
+		p.metrics.Events.WithLabelValues("error").Inc()
+		return err
+	}
+	p.metrics.Events.WithLabelValues(metric).Inc()
 	return nil
 }
 

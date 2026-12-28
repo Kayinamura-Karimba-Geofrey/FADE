@@ -104,6 +104,15 @@ type sample struct {
 	ok      bool
 }
 
+// NewLive builds the client used by the live decision paths, so the API and
+// the Kafka worker score identically.
+func NewLive(baseURL string, workers int, metrics *obs.Metrics) *Client {
+	return New(Config{
+		BaseURL: baseURL, Timeout: 50 * time.Millisecond, BatchSize: 32,
+		BatchWorkers: workers, BatchWindow: 2 * time.Millisecond, Metrics: metrics,
+	})
+}
+
 // New creates a client.
 func New(cfg Config) *Client {
 	if cfg.Timeout <= 0 {

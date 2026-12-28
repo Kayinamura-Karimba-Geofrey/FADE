@@ -145,11 +145,9 @@ func run() error {
 	manager.StartRollbackMonitor(ctx)
 
 	featureStore := features.NewStore(rdb, cfg.Features, 60*time.Second, 24*time.Hour, features.Hooks{})
-	var listSource pipeline.ListSource = pipeline.NewMemoryListSource()
-	if pgStore != nil {
-		listSource = pgStore
-	}
-	lists := pipeline.NewListCache(listSource, logger)
+	// Always read lists from Postgres: the pool recovers after a startup outage,
+	// and an in-memory fallback would silently ignore the block list until restart.
+	lists := pipeline.NewListCache(decisionStore, logger)
 	lists.Start(ctx)
 
 	var publisher pipeline.Publisher
@@ -167,14 +165,7 @@ func run() error {
 
 	var mlScorer rules.Scorer = rules.NoopScorer{}
 	if cfg.MLScorerURL != "" {
-		mlScorer = scoring.New(scoring.Config{
-			BaseURL:      cfg.MLScorerURL,
-			Timeout:      50 * time.Millisecond,
-			BatchSize:    32,
-			BatchWorkers: envInt("ML_BATCH_WORKERS", 1),
-			BatchWindow:  2 * time.Millisecond,
-			Metrics:      metrics,
-		})
+		mlScorer = scoring.NewLive(cfg.MLScorerURL, envInt("ML_BATCH_WORKERS", 1), metrics)
 	}
 	p := pipeline.New(pipeline.Deps{
 		Rules: manager, Features: featureStore, Scorer: mlScorer, Idem: pipeline.NewRedisIdempotency(rdb),

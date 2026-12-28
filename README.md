@@ -21,22 +21,23 @@ Median of the recorded runs per scenario (see each evidence file for the full 3-
 
 | metric | measured | target |
 | --- | --- | --- |
-| Recall @ ≤1% FPR (combined) | 31.2% (95% CI 25.9%–37.0%) | ≥ 85% |
-| FPR (combined) | 1.46% | ≤ 1% |
-| Recall lift over rules-only | +3.4 points | ≥ +10 |
+| Recall @ ≤1% FPR (combined) | 95.4% (95% CI 92.5%–97.2%) | ≥ 85% |
+| FPR (combined) | 0.33% | ≤ 1% |
+| Recall lift over rules-only | +2.8 points | ≥ +10 |
 | Cold-start recall (accounts < 7 d) | n/a (not identified in partial window) | reported |
-| Worst segment FPR ratio | 3.14× | ≤ 2× |
+| Worst segment FPR ratio | 2.61× | ≤ 2× |
 
 | scenario | fraud events | combined recall (95% CI) |
 | --- | --- | --- |
-| AGENT_FRAUD | 12 | 75.0% (CI 46.8%–91.1%) |
-| ATO_SIMSWAP | 6 | 83.3% (CI 43.6%–97.0%) |
-| CIRCULAR | 15 | 33.3% (CI 15.2%–58.3%) |
-| SOCIAL_ENG | 30 | 63.3% (CI 45.5%–78.1%) |
-| STRUCTURING | 91 | 100.0% (CI 95.9%–100.0%) |
-| VELOCITY | 112 | 75.0% (CI 66.2%–82.1%) |
+| AGENT_FRAUD | 18 | 100.0% (CI 82.4%–100.0%) |
+| ATO_SIMSWAP | 8 | 75.0% (CI 40.9%–92.9%) |
+| CIRCULAR | 16 | 62.5% (CI 38.6%–81.5%) |
+| MULE | 17 | 94.1% (CI 73.0%–99.0%) |
+| SOCIAL_ENG | 18 | 94.4% (CI 74.2%–99.0%) |
+| STRUCTURING | 96 | 100.0% (CI 96.2%–100.0%) |
+| VELOCITY | 150 | 88.7% (CI 82.6%–92.8%) |
 
-Dataset: `data/eval` hash `39c99434f3d24b5c…`, window 1.00 days. Evidence: [bench/results/2026-12-15-rerun/detection.json](bench/results/2026-12-15-rerun/detection.json).
+Dataset: `small-seeds-4103-4104` hash `f5fc57b6422e662d…`, window 14.00 days. Evidence: [bench/results/2026-12-29/detection.json](bench/results/2026-12-29/detection.json).
 
 ### Failure-mode verification
 

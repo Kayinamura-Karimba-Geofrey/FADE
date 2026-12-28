@@ -4,13 +4,14 @@
    median p99 of 70.79 ms (range 55.25–77.05 ms) against a 50 ms target.
    The three trials had zero HTTP errors, 0.23%–0.85% degraded decisions, and
    dropped 70–130 iterations each. See the [benchmark notes](benchmarks.md#december-15-rerun).
-2. **Detection targets missed in the measured window.** The partial one-day
-   replay gives 88.9% recall at 1.34% FPR. The previously reported 70.5% recall
-   had 1.29% FPR because scores tied at the cutoff were counted as alerts. The
-   December holdout rerun reached 31.2% combined recall under the corrected 1%
-   FPR constraint, against an 85% target. Standalone ML reached 47.7% recall
-   under the same constraint. The two-day rerun averaged about 233 events/s.
-   The full 90-day replay is still outstanding.
+2. **Two detection targets missed on fresh synthetic data.** The December 29
+   held-out run reached 91.6% recall at 0.33% FPR, and 95.4% recall at the best
+   cutoff within 1% FPR. It missed the +10-point lift target (+2.8 over rules
+   alone) and the 2× segment target (small traders are flagged at 2.61× the
+   overall rate). Circular transfers remain the weakest scenario at 10 of 16.
+   It covers two 14-day populations of 2,000 accounts; the full 90-day pipeline
+   replay is still outstanding. Earlier figures used the old tier check. See the
+   [benchmark notes](benchmarks.md#december-29-held-out-detection-run).
 3. **C8, C9, C11 not run.** Network partition, disk-full and clock-skew tests
    need host privileges (`CAP_NET_ADMIN`, loopback mount, clock change) that
    this environment does not grant. They are reported as NOT_RUN, not PASS.

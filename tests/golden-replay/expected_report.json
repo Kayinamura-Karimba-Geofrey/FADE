@@ -17,7 +17,7 @@
     {
       "label": "baseline",
       "rules": "file:rules/prod.json",
-      "rules_hash": "5f131572cf9831c99b679c3195284fd43248739499c345914d13dd4b247b1d05",
+      "rules_hash": "e34bb4ac561ab69ff3482e553e12be93dcc498fd14bf0cd0690f28bb9a97c619",
       "model": "",
       "model_hash": "",
       "combiner": {
@@ -27,16 +27,16 @@
         "StepUpFloor": 40,
         "HoldFloor": 65,
         "BlockFloor": 85,
-        "RuleWeight": 0.55,
-        "MLWeight": 0.45,
+        "RuleWeight": 0.25,
+        "MLWeight": 0.75,
         "AllowMLOnlyBlock": false
       },
-      "config_hash": "00e73b878be39bab258b748ffffee32549827c7113ab48cf84770b1cfaa2a174"
+      "config_hash": "afca6b7e091bb92eae9de5b2f52635754ecfd4c0518c9466c1d05e76a4268596"
     },
     {
       "label": "neutral",
       "rules": "file:rules/prod.json",
-      "rules_hash": "5f131572cf9831c99b679c3195284fd43248739499c345914d13dd4b247b1d05",
+      "rules_hash": "e34bb4ac561ab69ff3482e553e12be93dcc498fd14bf0cd0690f28bb9a97c619",
       "model": "",
       "model_hash": "",
       "combiner": {
@@ -46,11 +46,11 @@
         "StepUpFloor": 40,
         "HoldFloor": 65,
         "BlockFloor": 85,
-        "RuleWeight": 0.55,
-        "MLWeight": 0.45,
+        "RuleWeight": 0.25,
+        "MLWeight": 0.75,
         "AllowMLOnlyBlock": false
       },
-      "config_hash": "00e73b878be39bab258b748ffffee32549827c7113ab48cf84770b1cfaa2a174"
+      "config_hash": "afca6b7e091bb92eae9de5b2f52635754ecfd4c0518c9466c1d05e76a4268596"
     }
   ],
   "summary": {

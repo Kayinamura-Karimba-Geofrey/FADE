@@ -125,6 +125,38 @@ lift over rules alone at the operating threshold. Its worst-segment FPR ratio
 was 3.14× against a 2× target.
 [Holdout rerun results](../bench/results/2026-12-15-rerun/detection.json).
 
+### December 29 held-out detection run
+
+This run follows two changes: tier holds use the sender's 24-hour outbound total,
+and transaction type and channel reach the model. Four new populations were
+generated from `configs/small.yaml` with `--seed` 4101 to 4104. Seeds 4101 and
+4102 chose the score weights; 4103 and 4104 were held out.
+
+Tuning results on 75,102 events with 320 frauds:
+
+| rules / model weight | recall | FPR | HOLD or BLOCK recall | legitimate blocks |
+| --- | ---: | ---: | ---: | ---: |
+| 55 / 45 (previous) | 90.6% | 0.44% | 72.5% | 0 |
+| 40 / 60 | 90.6% | 0.45% | 80.9% | 0 |
+| **25 / 75** | 91.9% | 0.45% | 82.8% | 0 |
+| 10 / 90 | 93.4% | 0.45% | 85.9% | 2 |
+
+25 / 75 had the highest recall without blocking a legitimate event, and became
+production rules v3. Held-out results on 76,162 events with 323 frauds:
+
+| config | recall | FPR | recall at ≤1% FPR | fraud blocked | legitimate blocked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| rules only | 88.9% | 0.32% | 88.9% | 4 | 0 |
+| 55 / 45 (previous) | 90.4% | 0.32% | 94.7% | 4 | 0 |
+| **25 / 75 (v3)** | 91.6% | 0.33% | 95.4% | 113 | 0 |
+| model only | 90.7% | 0.21% | 94.1% | 204 | 14 |
+
+The main effect of the new weights is stronger action: v3 blocks 113 frauds that
+were mostly held before. The recall gain is small and within the confidence
+intervals. These populations differ from the March window above, so the two runs
+do not isolate the effect of either change. All data comes from the project's own
+simulator. [Evidence](../bench/results/2026-12-29/detection.json).
+
 ## Failure-mode and chaos runs
 
 `bench/chaos/run.sh` exercises C1–C14 and writes

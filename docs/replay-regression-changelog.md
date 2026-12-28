@@ -7,3 +7,4 @@ same commit. CI fails if expectations change without a changelog entry.
   prod rules, neutral candidate).
 
 - 2026-12-15: Refresh the report engine version to 1.0.0. The regenerated dataset produces the same decision digest and metric values.
+- 2026-12-28T23:49:23Z: Rule set v2 excludes unknown SIM change times from R-ATO-001 (d134fd5). Expectations were not refreshed with that change.

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -45,6 +46,12 @@ func run() error {
 	logger := obs.NewLogger(cfg.LogLevel)
 	logger.Info("starting decision-api", "version", version, "addr", cfg.HTTPAddr,
 		"rules", cfg.RulesDir, "spool", cfg.SpoolDir)
+	if err := checkSecrets(cfg.JWTSecret, cfg.PseudonymKey, os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")); err != nil {
+		if os.Getenv("ALLOW_INSECURE_SECRETS") != "1" {
+			return fmt.Errorf("insecure configuration (set ALLOW_INSECURE_SECRETS=1 only for local development): %w", err)
+		}
+		logger.Warn("insecure secrets allowed for local development", "error", err)
+	}
 
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

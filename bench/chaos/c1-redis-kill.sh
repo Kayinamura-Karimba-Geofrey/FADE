@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="/home/kayi/.local/go/bin:$PATH"
-export JWT_SECRET=change-me
+export JWT_SECRET="${JWT_SECRET:-$(sed -n 's/^JWT_SECRET=//p' .env)}"
 TOKEN=$(go run ./cmd/dev-token)
 export TOKEN
 

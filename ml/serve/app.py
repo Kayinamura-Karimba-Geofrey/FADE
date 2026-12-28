@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hmac
 import os
 import time
 from pathlib import Path
 from threading import Lock
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException
 from prometheus_client import CONTENT_TYPE_LATEST, Counter, Histogram, generate_latest
 from starlette.responses import Response
 
@@ -35,6 +36,25 @@ def load_model(path: str | Path) -> ModelBundle:
     return ModelBundle(Path(path))
 
 
+def model_path(ref: str) -> Path:
+    """Resolve a version name or path, refusing anything outside MODEL_ROOT.
+
+    Bundles contain a joblib pickle, so loading one from an untrusted location
+    would execute arbitrary code.
+    """
+    root = MODEL_ROOT.resolve()
+    candidate = Path(ref)
+    if not candidate.is_absolute() and len(candidate.parts) == 1:
+        candidate = root / candidate
+    try:
+        resolved = candidate.resolve()
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail="invalid model reference") from exc
+    if resolved.parent != root:
+        raise HTTPException(status_code=422, detail="model must be a version under MODEL_ROOT")
+    return resolved
+
+
 def get_model(version: str | None) -> ModelBundle:
     """Return the active model or a pinned version from MODEL_ROOT.
 
@@ -49,7 +69,7 @@ def get_model(version: str | None) -> ModelBundle:
     with _model_lock:
         if version in _model_cache:
             return _model_cache[version]
-        path = MODEL_ROOT / version
+        path = model_path(version)
         if not (path / "manifest.json").is_file():
             raise HTTPException(status_code=422, detail=f"model version not available: {version}")
         bundle = load_model(path)
@@ -171,11 +191,19 @@ def score(req: ScoreRequest) -> dict:
 
 
 @app.post("/admin/reload")
-def reload_model(payload: dict) -> dict[str, str]:
+def reload_model(payload: dict, authorization: str = Header(default="")) -> dict[str, str]:
     global _model
+    token = os.environ.get("SCORER_ADMIN_TOKEN", "")
+    if not token:
+        raise HTTPException(
+            status_code=403, detail="reload disabled: SCORER_ADMIN_TOKEN is not set"
+        )
+    if not hmac.compare_digest(authorization.encode(), f"Bearer {token}".encode()):
+        raise HTTPException(status_code=401, detail="invalid admin token")
     path = payload.get("model_dir") or payload.get("path")
     if not path:
         raise HTTPException(status_code=400, detail="model_dir required")
+    path = model_path(str(path))
     try:
         candidate = load_model(path)
     except Exception as exc:  # noqa: BLE001

@@ -46,7 +46,7 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	rdb := redis.NewClient(&redis.Options{Addr: *redisAddr, DB: *redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: *redisAddr, Password: os.Getenv("REDIS_PASSWORD"), DB: *redisDB})
 	defer func() { _ = rdb.Close() }()
 	pingCtx, pingCancel := context.WithTimeout(ctx, 5*time.Second)
 	defer pingCancel()

@@ -94,7 +94,7 @@ func run(set, rulesPath, redisAddr string, redisDB int, featureCfg, out string, 
 		return err
 	}
 
-	rdb := redis.NewClient(&redis.Options{Addr: redisAddr, DB: redisDB})
+	rdb := redis.NewClient(&redis.Options{Addr: redisAddr, Password: os.Getenv("REDIS_PASSWORD"), DB: redisDB})
 	ctx := context.Background()
 	if err := rdb.FlushDB(ctx).Err(); err != nil {
 		return fmt.Errorf("flush isolated redis db %d: %w", redisDB, err)

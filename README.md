@@ -123,7 +123,7 @@ Evidence: [bench/results/2026-11-19/operations.json](bench/results/2026-11-19/op
 ## Quick start
 
 ```bash
-cp .env.example .env     # review/change the secrets
+make env                 # create .env with random secrets
 make up                  # build + start infra AND app profiles
 make migrate             # apply database migrations (also runs in `make up`)
 make ps                  # wait until everything is healthy
@@ -146,7 +146,7 @@ make up-infra    # redpanda, redis, postgres, prometheus, grafana
 
 ## Environment variables
 
-`.env.example` is copied to `.env` automatically by the `up` targets. Each
+The `up` targets create `.env` from `.env.example` with random secrets. Each
 variable, its meaning and default:
 
 | Variable | Meaning | Default |
@@ -161,7 +161,10 @@ variable, its meaning and default:
 | `HTTP_ADDR` | decision-api listen address | `:8080` |
 | `LOG_LEVEL` | slog level: `debug`, `info`, `warn`, `error` | `info` |
 | `ML_SCORER_URL` | Base URL of the ML scoring service | `http://ml-scorer:8000` |
-| `JWT_SECRET` | HMAC secret for auth tokens (change it) | `change-me` |
+| `REDIS_PASSWORD` | Redis password; empty disables authentication | generated |
+| `SCORER_ADMIN_TOKEN` | Bearer token for the scorer's `/admin/reload`; empty disables it | generated |
+| `JWT_SECRET` | HMAC secret for auth tokens, at least 32 characters | generated |
+| `ALLOW_INSECURE_SECRETS` | `1` lets decision-api start with example or weak secrets | unset |
 | `JWT_ISSUER` | Expected `iss` claim; empty disables the check | empty |
 | `RULES_DIR` | Directory watched for rule documents | `rules` |
 | `SPOOL_DIR` | Disk spool for decisions when Postgres is unavailable | `./spool` |
@@ -183,12 +186,12 @@ Local API without Docker: run Redis and `go run ./cmd/decision-api` with
 | Port | Service | Scope | Purpose |
 | --- | --- | --- | --- |
 | 8080 | decision-api | host | HTTP API (`/healthz`, `/readyz`, `/metrics`) |
-| 8000 | ml-scorer | host | FastAPI ML service (`/healthz`, `/metrics`) |
+| 8000 | ml-scorer | loopback | FastAPI ML service (`/healthz`, `/metrics`) |
 | 3000 | dashboard | host | Next.js analyst dashboard |
-| 3001 | grafana | host | Grafana UI (dashboards) |
-| 9090 | prometheus | host | Prometheus UI / API |
-| 5432 | postgres | host | PostgreSQL 16 |
-| 6379 | redis | container network | Redis 7 (`redis:6379`), use `make redis-cli` |
+| 3001 | grafana | loopback | Grafana UI (dashboards) |
+| 9090 | prometheus | loopback | Prometheus UI / API |
+| 5432 | postgres | loopback | PostgreSQL 16 |
+| 6380 | redis | loopback | Redis 7 (`redis:6379` inside the network), use `make redis-cli` |
 | 9092 | redpanda | container network | Kafka API (`redpanda:9092`) |
 | 9644 | redpanda | container network | Redpanda admin API |
 

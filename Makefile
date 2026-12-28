@@ -30,8 +30,8 @@ help: ## Show this help
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-15s\033[0m %s\n", $$1, $$2}'
 
-env: ## Create .env from .env.example if it does not exist
-	@test -f "$(CURDIR)/.env" || (cp "$(CURDIR)/.env.example" "$(CURDIR)/.env" && echo "created .env from .env.example")
+env: ## Create .env with random secrets if it does not exist
+	@bash scripts/init_env.sh
 
 up: env ## Start the full stack (infra + app profiles)
 	$(COMPOSE) $(PROFILES) up -d --build

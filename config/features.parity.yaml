@@ -24,9 +24,16 @@ stats:
   daily_buckets: 31
   daily_window_days: 30
 
+# Scales near_limit_ratio, a model input. Retrain before changing it.
 kyc_daily_limits_rwf:
   1: 50000
   2: 500000
+  3: 5000000
+
+# Policy: hold when the sender's outbound total over 24h exceeds the tier limit.
+tier_hold_limits_rwf:
+  1: 200000
+  2: 1000000
   3: 5000000
 
 structuring:

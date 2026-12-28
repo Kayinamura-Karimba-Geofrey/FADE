@@ -52,17 +52,21 @@ type Config struct {
 // Features mirrors config/features.yaml. Durations are expressed in seconds
 // in YAML and converted to time.Duration at load time.
 type Features struct {
-	SchemaVersion string        `yaml:"schema_version"`
-	Windows       Windows       `yaml:"windows"`
-	Stats         Stats         `yaml:"stats"`
-	KYCLimits     map[int]int64 `yaml:"kyc_daily_limits_rwf"`
-	Structuring   Structuring   `yaml:"structuring"`
-	Time          TimeConfig    `yaml:"time"`
-	Geo           GeoConfig     `yaml:"geo"`
-	Cycle         CycleConfig   `yaml:"cycle"`
-	Agent         AgentConfig   `yaml:"agent"`
-	Caps          Caps          `yaml:"caps"`
-	Retention     Retention     `yaml:"retention"`
+	SchemaVersion string  `yaml:"schema_version"`
+	Windows       Windows `yaml:"windows"`
+	Stats         Stats   `yaml:"stats"`
+	// KYCLimits scale near_limit_ratio, a model input. Changing them requires
+	// retraining; policy holds use TierHoldLimits.
+	KYCLimits map[int]int64 `yaml:"kyc_daily_limits_rwf"`
+	// TierHoldLimits cap a sender's outbound total over the 24h amount window.
+	TierHoldLimits map[int]int64 `yaml:"tier_hold_limits_rwf"`
+	Structuring    Structuring   `yaml:"structuring"`
+	Time           TimeConfig    `yaml:"time"`
+	Geo            GeoConfig     `yaml:"geo"`
+	Cycle          CycleConfig   `yaml:"cycle"`
+	Agent          AgentConfig   `yaml:"agent"`
+	Caps           Caps          `yaml:"caps"`
+	Retention      Retention     `yaml:"retention"`
 }
 
 type Windows struct {
@@ -292,6 +296,9 @@ func (f Features) Validate() error {
 	for _, tier := range []int{1, 2, 3} {
 		if f.KYCLimits[tier] <= 0 {
 			return fmt.Errorf("kyc_daily_limits_rwf[%d] must be > 0", tier)
+		}
+		if f.TierHoldLimits[tier] <= 0 {
+			return fmt.Errorf("tier_hold_limits_rwf[%d] must be > 0", tier)
 		}
 	}
 	if f.Structuring.ThresholdRWF <= 0 || f.Structuring.LowerRatio <= 0 ||

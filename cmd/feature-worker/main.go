@@ -198,7 +198,7 @@ func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 	lists.Start(ctx)
 
 	pcfg := pipeline.DefaultConfig()
-	pcfg.TierLimits = cfg.Features.KYCLimits
+	pcfg.TierLimits = cfg.Features.TierHoldLimits
 	p := pipeline.New(pipeline.Deps{
 		Rules: manager, Features: featureStore, Idem: pipeline.NewRedisIdempotency(rdb),
 		Fallback: pipeline.NewMemoryIdempotency(), Lists: lists, Sink: persister,

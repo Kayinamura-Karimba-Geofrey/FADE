@@ -68,21 +68,21 @@
       "skipped_no_snapshot": 0,
       "estimates": {
         "customer_friction": {
-          "point": 0.4172043010752688,
-          "lo": 0.28504559682176606,
-          "hi": 0.5394840784368555,
+          "point": 0.421505376344086,
+          "lo": 0.2905929235370956,
+          "hi": 0.542997231343764,
           "n": 465
         },
         "f2_alerted": {
-          "point": 0.8648648648648647,
-          "lo": 0.8027742595314374,
-          "hi": 0.9080452698268463,
+          "point": 0.8678057553956836,
+          "lo": 0.8118407353041579,
+          "hi": 0.9072629109801489,
           "n": 465
         },
         "false_positive_rate": {
-          "point": 0.00847457627118644,
+          "point": 0.012711864406779662,
           "lo": 0,
-          "hi": 0.023438416960093897,
+          "hi": 0.03375885003218193,
           "n": 465
         },
         "fraud_blocked_rate": {
@@ -92,60 +92,60 @@
           "n": 465
         },
         "fraud_caught_rate": {
-          "point": 0.8384279475982532,
-          "lo": 0.7671825396825397,
-          "hi": 0.8920063973063973,
+          "point": 0.8427947598253275,
+          "lo": 0.7777777777777778,
+          "hi": 0.8897392981243291,
           "n": 465
         },
         "fraud_intervened_rate": {
-          "point": 0.5982532751091703,
-          "lo": 0.5,
-          "hi": 0.69613999605367,
+          "point": 0.6681222707423581,
+          "lo": 0.5734089370345294,
+          "hi": 0.7696103280021686,
           "n": 465
         },
         "legit_intervention_rate": {
-          "point": 0.00847457627118644,
+          "point": 0.012711864406779662,
           "lo": 0,
-          "hi": 0.023438416960093897,
+          "hi": 0.03375885003218193,
           "n": 465
         },
         "precision_alerted": {
-          "point": 0.9896907216494846,
-          "lo": 0.9716301982591876,
+          "point": 0.9846938775510204,
+          "lo": 0.9575901706455228,
           "hi": 1,
           "n": 465
         },
         "precision_intervened": {
-          "point": 0.9856115107913669,
-          "lo": 0.9622641509433962,
+          "point": 0.9807692307692307,
+          "lo": 0.9484491645929612,
           "hi": 1,
           "n": 465
         }
       },
       "decisions": {
-        "ALLOW": 271,
+        "ALLOW": 269,
         "BLOCK": 5,
-        "HOLD": 134,
-        "STEP_UP": 55
+        "HOLD": 151,
+        "STEP_UP": 40
       },
       "amounts": {
-        "FRAUD:INTERVENED": 126735350,
-        "FRAUD:MISSED": 9811700,
-        "LEGIT:ALERTED": 178150,
-        "LEGIT:INTERVENED": 178150
+        "FRAUD:INTERVENED": 130423100,
+        "FRAUD:MISSED": 6123950,
+        "LEGIT:ALERTED": 9750,
+        "LEGIT:INTERVENED": 9750
       },
       "workload": {
-        "interventions": 139,
-        "per_day": 34.75,
-        "per_1000_events": 298.9247311827957
+        "interventions": 156,
+        "per_day": 39,
+        "per_1000_events": 335.48387096774195
       },
       "time_to_detect": {
         "runs": 19,
-        "detected": 17,
-        "detected_share": 0.8947368421052632,
-        "p50_minutes": 2.3585666666666665,
-        "p90_minutes": 11.42595,
-        "loss_before_detection": 1175550,
+        "detected": 18,
+        "detected_share": 0.9473684210526315,
+        "p50_minutes": 1.4349833333333333,
+        "p90_minutes": 10.123406666666666,
+        "loss_before_detection": 390150,
         "total_fraud_amount": 136547050
       },
       "scenarios": [
@@ -154,7 +154,7 @@
           "fraud": 14,
           "recall_alerted": 0.07142857142857142,
           "recall_intervened": 0.07142857142857142,
-          "caught_amount": 55550,
+          "caught_amount": 1660600,
           "runs": 0,
           "detected": 1,
           "low_power": true
@@ -163,8 +163,8 @@
           "scenario": "ATO_SIMSWAP",
           "fraud": 5,
           "recall_alerted": 1,
-          "recall_intervened": 0.4,
-          "caught_amount": 137450,
+          "recall_intervened": 0.6,
+          "caught_amount": 97350,
           "runs": 0,
           "detected": 1,
           "low_power": true
@@ -193,18 +193,18 @@
           "scenario": "SOCIAL_ENG",
           "fraud": 14,
           "recall_alerted": 1,
-          "recall_intervened": 0,
-          "caught_amount": 0,
+          "recall_intervened": 1,
+          "caught_amount": 785400,
           "runs": 0,
-          "detected": 0,
+          "detected": 1,
           "low_power": true
         },
         {
           "scenario": "STRUCTURING",
           "fraud": 72,
-          "recall_alerted": 0.9444444444444444,
-          "recall_intervened": 0.9444444444444444,
-          "caught_amount": 125308150,
+          "recall_alerted": 0.9583333333333334,
+          "recall_intervened": 0.9583333333333334,
+          "caught_amount": 126645550,
           "runs": 0,
           "detected": 9,
           "low_power": false
@@ -233,13 +233,13 @@
           "scored": 55,
           "legit": 29,
           "fpr": 0,
-          "friction": 0.38181818181818183
+          "friction": 0.4
         },
         {
           "segment": "salaried",
           "scored": 176,
           "legit": 66,
-          "fpr": 0,
+          "fpr": 0.015151515151515152,
           "friction": 0.3693181818181818
         },
         {
@@ -247,28 +247,28 @@
           "scored": 108,
           "legit": 53,
           "fpr": 0,
-          "friction": 0.23148148148148148
+          "friction": 0.3611111111111111
         },
         {
           "segment": "student_parent",
           "scored": 39,
           "legit": 28,
-          "fpr": 0.03571428571428571,
-          "friction": 0.20512820512820512
+          "fpr": 0,
+          "friction": 0.1794871794871795
         },
         {
           "segment": "unknown",
           "scored": 10,
           "legit": 0,
           "fpr": 0,
-          "friction": 0.5
+          "friction": 0.7
         },
         {
           "segment": "urban_youth",
           "scored": 75,
           "legit": 58,
-          "fpr": 0.017241379310344827,
-          "friction": 0.2
+          "fpr": 0.034482758620689655,
+          "friction": 0.21333333333333335
         }
       ],
       "daily": [
@@ -303,10 +303,10 @@
           "date": "2026-01-03",
           "scored": 143,
           "fraud": 67,
-          "recall": 0.9104477611940298,
-          "fpr": 0.013157894736842105,
-          "interventions": 62,
-          "workload_per_1000": 433.56643356643355
+          "recall": 0.9253731343283582,
+          "fpr": 0.02631578947368421,
+          "interventions": 64,
+          "workload_per_1000": 447.5524475524476
         }
       ],
       "rules": [
@@ -441,87 +441,87 @@
       "sweep": [
         {
           "threshold": 10,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 15,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 20,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 25,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 30,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 35,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 40,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 45,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 50,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 55,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 60,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 65,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 70,
@@ -568,7 +568,7 @@
       ],
       "risk_histogram": [
         [
-          37,
+          36,
           0,
           0,
           0,
@@ -608,7 +608,7 @@
           0,
           0,
           0,
-          55,
+          40,
           0,
           0,
           0,
@@ -633,7 +633,7 @@
           0,
           0,
           0,
-          132,
+          148,
           0,
           0,
           0,
@@ -671,7 +671,7 @@
           0
         ],
         [
-          234,
+          233,
           0,
           0,
           0,
@@ -736,7 +736,7 @@
           0,
           0,
           0,
-          2,
+          3,
           0,
           0,
           0,
@@ -790,21 +790,21 @@
       "skipped_no_snapshot": 0,
       "estimates": {
         "customer_friction": {
-          "point": 0.4172043010752688,
-          "lo": 0.28504559682176606,
-          "hi": 0.5394840784368555,
+          "point": 0.421505376344086,
+          "lo": 0.2905929235370956,
+          "hi": 0.542997231343764,
           "n": 465
         },
         "f2_alerted": {
-          "point": 0.8648648648648647,
-          "lo": 0.8027742595314374,
-          "hi": 0.9080452698268463,
+          "point": 0.8678057553956836,
+          "lo": 0.8118407353041579,
+          "hi": 0.9072629109801489,
           "n": 465
         },
         "false_positive_rate": {
-          "point": 0.00847457627118644,
+          "point": 0.012711864406779662,
           "lo": 0,
-          "hi": 0.023438416960093897,
+          "hi": 0.03375885003218193,
           "n": 465
         },
         "fraud_blocked_rate": {
@@ -814,60 +814,60 @@
           "n": 465
         },
         "fraud_caught_rate": {
-          "point": 0.8384279475982532,
-          "lo": 0.7671825396825397,
-          "hi": 0.8920063973063973,
+          "point": 0.8427947598253275,
+          "lo": 0.7777777777777778,
+          "hi": 0.8897392981243291,
           "n": 465
         },
         "fraud_intervened_rate": {
-          "point": 0.5982532751091703,
-          "lo": 0.5,
-          "hi": 0.69613999605367,
+          "point": 0.6681222707423581,
+          "lo": 0.5734089370345294,
+          "hi": 0.7696103280021686,
           "n": 465
         },
         "legit_intervention_rate": {
-          "point": 0.00847457627118644,
+          "point": 0.012711864406779662,
           "lo": 0,
-          "hi": 0.023438416960093897,
+          "hi": 0.03375885003218193,
           "n": 465
         },
         "precision_alerted": {
-          "point": 0.9896907216494846,
-          "lo": 0.9716301982591876,
+          "point": 0.9846938775510204,
+          "lo": 0.9575901706455228,
           "hi": 1,
           "n": 465
         },
         "precision_intervened": {
-          "point": 0.9856115107913669,
-          "lo": 0.9622641509433962,
+          "point": 0.9807692307692307,
+          "lo": 0.9484491645929612,
           "hi": 1,
           "n": 465
         }
       },
       "decisions": {
-        "ALLOW": 271,
+        "ALLOW": 269,
         "BLOCK": 5,
-        "HOLD": 134,
-        "STEP_UP": 55
+        "HOLD": 151,
+        "STEP_UP": 40
       },
       "amounts": {
-        "FRAUD:INTERVENED": 126735350,
-        "FRAUD:MISSED": 9811700,
-        "LEGIT:ALERTED": 178150,
-        "LEGIT:INTERVENED": 178150
+        "FRAUD:INTERVENED": 130423100,
+        "FRAUD:MISSED": 6123950,
+        "LEGIT:ALERTED": 9750,
+        "LEGIT:INTERVENED": 9750
       },
       "workload": {
-        "interventions": 139,
-        "per_day": 34.75,
-        "per_1000_events": 298.9247311827957
+        "interventions": 156,
+        "per_day": 39,
+        "per_1000_events": 335.48387096774195
       },
       "time_to_detect": {
         "runs": 19,
-        "detected": 17,
-        "detected_share": 0.8947368421052632,
-        "p50_minutes": 2.3585666666666665,
-        "p90_minutes": 11.42595,
-        "loss_before_detection": 1175550,
+        "detected": 18,
+        "detected_share": 0.9473684210526315,
+        "p50_minutes": 1.4349833333333333,
+        "p90_minutes": 10.123406666666666,
+        "loss_before_detection": 390150,
         "total_fraud_amount": 136547050
       },
       "scenarios": [
@@ -876,7 +876,7 @@
           "fraud": 14,
           "recall_alerted": 0.07142857142857142,
           "recall_intervened": 0.07142857142857142,
-          "caught_amount": 55550,
+          "caught_amount": 1660600,
           "runs": 0,
           "detected": 1,
           "low_power": true
@@ -885,8 +885,8 @@
           "scenario": "ATO_SIMSWAP",
           "fraud": 5,
           "recall_alerted": 1,
-          "recall_intervened": 0.4,
-          "caught_amount": 137450,
+          "recall_intervened": 0.6,
+          "caught_amount": 97350,
           "runs": 0,
           "detected": 1,
           "low_power": true
@@ -915,18 +915,18 @@
           "scenario": "SOCIAL_ENG",
           "fraud": 14,
           "recall_alerted": 1,
-          "recall_intervened": 0,
-          "caught_amount": 0,
+          "recall_intervened": 1,
+          "caught_amount": 785400,
           "runs": 0,
-          "detected": 0,
+          "detected": 1,
           "low_power": true
         },
         {
           "scenario": "STRUCTURING",
           "fraud": 72,
-          "recall_alerted": 0.9444444444444444,
-          "recall_intervened": 0.9444444444444444,
-          "caught_amount": 125308150,
+          "recall_alerted": 0.9583333333333334,
+          "recall_intervened": 0.9583333333333334,
+          "caught_amount": 126645550,
           "runs": 0,
           "detected": 9,
           "low_power": false
@@ -955,13 +955,13 @@
           "scored": 55,
           "legit": 29,
           "fpr": 0,
-          "friction": 0.38181818181818183
+          "friction": 0.4
         },
         {
           "segment": "salaried",
           "scored": 176,
           "legit": 66,
-          "fpr": 0,
+          "fpr": 0.015151515151515152,
           "friction": 0.3693181818181818
         },
         {
@@ -969,28 +969,28 @@
           "scored": 108,
           "legit": 53,
           "fpr": 0,
-          "friction": 0.23148148148148148
+          "friction": 0.3611111111111111
         },
         {
           "segment": "student_parent",
           "scored": 39,
           "legit": 28,
-          "fpr": 0.03571428571428571,
-          "friction": 0.20512820512820512
+          "fpr": 0,
+          "friction": 0.1794871794871795
         },
         {
           "segment": "unknown",
           "scored": 10,
           "legit": 0,
           "fpr": 0,
-          "friction": 0.5
+          "friction": 0.7
         },
         {
           "segment": "urban_youth",
           "scored": 75,
           "legit": 58,
-          "fpr": 0.017241379310344827,
-          "friction": 0.2
+          "fpr": 0.034482758620689655,
+          "friction": 0.21333333333333335
         }
       ],
       "daily": [
@@ -1025,10 +1025,10 @@
           "date": "2026-01-03",
           "scored": 143,
           "fraud": 67,
-          "recall": 0.9104477611940298,
-          "fpr": 0.013157894736842105,
-          "interventions": 62,
-          "workload_per_1000": 433.56643356643355
+          "recall": 0.9253731343283582,
+          "fpr": 0.02631578947368421,
+          "interventions": 64,
+          "workload_per_1000": 447.5524475524476
         }
       ],
       "rules": [
@@ -1163,87 +1163,87 @@
       "sweep": [
         {
           "threshold": 10,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 15,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 20,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 25,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 30,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 35,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 40,
-          "recall": 0.8384279475982532,
-          "precision": 0.9896907216494846,
-          "fpr": 0.00847457627118644,
-          "alerts": 194
+          "recall": 0.8427947598253275,
+          "precision": 0.9846938775510204,
+          "fpr": 0.012711864406779662,
+          "alerts": 196
         },
         {
           "threshold": 45,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 50,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 55,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 60,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 65,
-          "recall": 0.5982532751091703,
-          "precision": 0.9856115107913669,
-          "fpr": 0.00847457627118644,
-          "alerts": 139
+          "recall": 0.6681222707423581,
+          "precision": 0.9807692307692307,
+          "fpr": 0.012711864406779662,
+          "alerts": 156
         },
         {
           "threshold": 70,
@@ -1290,7 +1290,7 @@
       ],
       "risk_histogram": [
         [
-          37,
+          36,
           0,
           0,
           0,
@@ -1330,7 +1330,7 @@
           0,
           0,
           0,
-          55,
+          40,
           0,
           0,
           0,
@@ -1355,7 +1355,7 @@
           0,
           0,
           0,
-          132,
+          148,
           0,
           0,
           0,
@@ -1393,7 +1393,7 @@
           0
         ],
         [
-          234,
+          233,
           0,
           0,
           0,
@@ -1458,7 +1458,7 @@
           0,
           0,
           0,
-          2,
+          3,
           0,
           0,
           0,
@@ -1516,21 +1516,21 @@
         "skipped_no_snapshot": 0,
         "estimates": {
           "customer_friction": {
-            "point": 0.4172043010752688,
-            "lo": 0.28504559682176606,
-            "hi": 0.5394840784368555,
+            "point": 0.421505376344086,
+            "lo": 0.2905929235370956,
+            "hi": 0.542997231343764,
             "n": 465
           },
           "f2_alerted": {
-            "point": 0.8648648648648647,
-            "lo": 0.8027742595314374,
-            "hi": 0.9080452698268463,
+            "point": 0.8678057553956836,
+            "lo": 0.8118407353041579,
+            "hi": 0.9072629109801489,
             "n": 465
           },
           "false_positive_rate": {
-            "point": 0.00847457627118644,
+            "point": 0.012711864406779662,
             "lo": 0,
-            "hi": 0.023438416960093897,
+            "hi": 0.03375885003218193,
             "n": 465
           },
           "fraud_blocked_rate": {
@@ -1540,60 +1540,60 @@
             "n": 465
           },
           "fraud_caught_rate": {
-            "point": 0.8384279475982532,
-            "lo": 0.7671825396825397,
-            "hi": 0.8920063973063973,
+            "point": 0.8427947598253275,
+            "lo": 0.7777777777777778,
+            "hi": 0.8897392981243291,
             "n": 465
           },
           "fraud_intervened_rate": {
-            "point": 0.5982532751091703,
-            "lo": 0.5,
-            "hi": 0.69613999605367,
+            "point": 0.6681222707423581,
+            "lo": 0.5734089370345294,
+            "hi": 0.7696103280021686,
             "n": 465
           },
           "legit_intervention_rate": {
-            "point": 0.00847457627118644,
+            "point": 0.012711864406779662,
             "lo": 0,
-            "hi": 0.023438416960093897,
+            "hi": 0.03375885003218193,
             "n": 465
           },
           "precision_alerted": {
-            "point": 0.9896907216494846,
-            "lo": 0.9716301982591876,
+            "point": 0.9846938775510204,
+            "lo": 0.9575901706455228,
             "hi": 1,
             "n": 465
           },
           "precision_intervened": {
-            "point": 0.9856115107913669,
-            "lo": 0.9622641509433962,
+            "point": 0.9807692307692307,
+            "lo": 0.9484491645929612,
             "hi": 1,
             "n": 465
           }
         },
         "decisions": {
-          "ALLOW": 271,
+          "ALLOW": 269,
           "BLOCK": 5,
-          "HOLD": 134,
-          "STEP_UP": 55
+          "HOLD": 151,
+          "STEP_UP": 40
         },
         "amounts": {
-          "FRAUD:INTERVENED": 126735350,
-          "FRAUD:MISSED": 9811700,
-          "LEGIT:ALERTED": 178150,
-          "LEGIT:INTERVENED": 178150
+          "FRAUD:INTERVENED": 130423100,
+          "FRAUD:MISSED": 6123950,
+          "LEGIT:ALERTED": 9750,
+          "LEGIT:INTERVENED": 9750
         },
         "workload": {
-          "interventions": 139,
-          "per_day": 34.75,
-          "per_1000_events": 298.9247311827957
+          "interventions": 156,
+          "per_day": 39,
+          "per_1000_events": 335.48387096774195
         },
         "time_to_detect": {
           "runs": 19,
-          "detected": 17,
-          "detected_share": 0.8947368421052632,
-          "p50_minutes": 2.3585666666666665,
-          "p90_minutes": 11.42595,
-          "loss_before_detection": 1175550,
+          "detected": 18,
+          "detected_share": 0.9473684210526315,
+          "p50_minutes": 1.4349833333333333,
+          "p90_minutes": 10.123406666666666,
+          "loss_before_detection": 390150,
           "total_fraud_amount": 136547050
         },
         "scenarios": [
@@ -1602,7 +1602,7 @@
             "fraud": 14,
             "recall_alerted": 0.07142857142857142,
             "recall_intervened": 0.07142857142857142,
-            "caught_amount": 55550,
+            "caught_amount": 1660600,
             "runs": 0,
             "detected": 1,
             "low_power": true
@@ -1611,8 +1611,8 @@
             "scenario": "ATO_SIMSWAP",
             "fraud": 5,
             "recall_alerted": 1,
-            "recall_intervened": 0.4,
-            "caught_amount": 137450,
+            "recall_intervened": 0.6,
+            "caught_amount": 97350,
             "runs": 0,
             "detected": 1,
             "low_power": true
@@ -1641,18 +1641,18 @@
             "scenario": "SOCIAL_ENG",
             "fraud": 14,
             "recall_alerted": 1,
-            "recall_intervened": 0,
-            "caught_amount": 0,
+            "recall_intervened": 1,
+            "caught_amount": 785400,
             "runs": 0,
-            "detected": 0,
+            "detected": 1,
             "low_power": true
           },
           {
             "scenario": "STRUCTURING",
             "fraud": 72,
-            "recall_alerted": 0.9444444444444444,
-            "recall_intervened": 0.9444444444444444,
-            "caught_amount": 125308150,
+            "recall_alerted": 0.9583333333333334,
+            "recall_intervened": 0.9583333333333334,
+            "caught_amount": 126645550,
             "runs": 0,
             "detected": 9,
             "low_power": false
@@ -1681,13 +1681,13 @@
             "scored": 55,
             "legit": 29,
             "fpr": 0,
-            "friction": 0.38181818181818183
+            "friction": 0.4
           },
           {
             "segment": "salaried",
             "scored": 176,
             "legit": 66,
-            "fpr": 0,
+            "fpr": 0.015151515151515152,
             "friction": 0.3693181818181818
           },
           {
@@ -1695,28 +1695,28 @@
             "scored": 108,
             "legit": 53,
             "fpr": 0,
-            "friction": 0.23148148148148148
+            "friction": 0.3611111111111111
           },
           {
             "segment": "student_parent",
             "scored": 39,
             "legit": 28,
-            "fpr": 0.03571428571428571,
-            "friction": 0.20512820512820512
+            "fpr": 0,
+            "friction": 0.1794871794871795
           },
           {
             "segment": "unknown",
             "scored": 10,
             "legit": 0,
             "fpr": 0,
-            "friction": 0.5
+            "friction": 0.7
           },
           {
             "segment": "urban_youth",
             "scored": 75,
             "legit": 58,
-            "fpr": 0.017241379310344827,
-            "friction": 0.2
+            "fpr": 0.034482758620689655,
+            "friction": 0.21333333333333335
           }
         ],
         "daily": [
@@ -1751,10 +1751,10 @@
             "date": "2026-01-03",
             "scored": 143,
             "fraud": 67,
-            "recall": 0.9104477611940298,
-            "fpr": 0.013157894736842105,
-            "interventions": 62,
-            "workload_per_1000": 433.56643356643355
+            "recall": 0.9253731343283582,
+            "fpr": 0.02631578947368421,
+            "interventions": 64,
+            "workload_per_1000": 447.5524475524476
           }
         ],
         "rules": [
@@ -1889,87 +1889,87 @@
         "sweep": [
           {
             "threshold": 10,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 15,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 20,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 25,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 30,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 35,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 40,
-            "recall": 0.8384279475982532,
-            "precision": 0.9896907216494846,
-            "fpr": 0.00847457627118644,
-            "alerts": 194
+            "recall": 0.8427947598253275,
+            "precision": 0.9846938775510204,
+            "fpr": 0.012711864406779662,
+            "alerts": 196
           },
           {
             "threshold": 45,
-            "recall": 0.5982532751091703,
-            "precision": 0.9856115107913669,
-            "fpr": 0.00847457627118644,
-            "alerts": 139
+            "recall": 0.6681222707423581,
+            "precision": 0.9807692307692307,
+            "fpr": 0.012711864406779662,
+            "alerts": 156
           },
           {
             "threshold": 50,
-            "recall": 0.5982532751091703,
-            "precision": 0.9856115107913669,
-            "fpr": 0.00847457627118644,
-            "alerts": 139
+            "recall": 0.6681222707423581,
+            "precision": 0.9807692307692307,
+            "fpr": 0.012711864406779662,
+            "alerts": 156
           },
           {
             "threshold": 55,
-            "recall": 0.5982532751091703,
-            "precision": 0.9856115107913669,
-            "fpr": 0.00847457627118644,
-            "alerts": 139
+            "recall": 0.6681222707423581,
+            "precision": 0.9807692307692307,
+            "fpr": 0.012711864406779662,
+            "alerts": 156
           },
           {
             "threshold": 60,
-            "recall": 0.5982532751091703,
-            "precision": 0.9856115107913669,
-            "fpr": 0.00847457627118644,
-            "alerts": 139
+            "recall": 0.6681222707423581,
+            "precision": 0.9807692307692307,
+            "fpr": 0.012711864406779662,
+            "alerts": 156
           },
           {
             "threshold": 65,
-            "recall": 0.5982532751091703,
-            "precision": 0.9856115107913669,
-            "fpr": 0.00847457627118644,
-            "alerts": 139
+            "recall": 0.6681222707423581,
+            "precision": 0.9807692307692307,
+            "fpr": 0.012711864406779662,
+            "alerts": 156
           },
           {
             "threshold": 70,
@@ -2016,7 +2016,7 @@
         ],
         "risk_histogram": [
           [
-            37,
+            36,
             0,
             0,
             0,
@@ -2056,7 +2056,7 @@
             0,
             0,
             0,
-            55,
+            40,
             0,
             0,
             0,
@@ -2081,7 +2081,7 @@
             0,
             0,
             0,
-            132,
+            148,
             0,
             0,
             0,
@@ -2119,7 +2119,7 @@
             0
           ],
           [
-            234,
+            233,
             0,
             0,
             0,
@@ -2184,7 +2184,7 @@
             0,
             0,
             0,
-            2,
+            3,
             0,
             0,
             0,
@@ -2265,7 +2265,7 @@
         "fraud": 14,
         "recall_alerted": 0.07142857142857142,
         "recall_intervened": 0.07142857142857142,
-        "caught_amount": 55550,
+        "caught_amount": 1660600,
         "runs": 0,
         "detected": 1,
         "low_power": true
@@ -2274,8 +2274,8 @@
         "scenario": "ATO_SIMSWAP",
         "fraud": 5,
         "recall_alerted": 1,
-        "recall_intervened": 0.4,
-        "caught_amount": 137450,
+        "recall_intervened": 0.6,
+        "caught_amount": 97350,
         "runs": 0,
         "detected": 1,
         "low_power": true
@@ -2304,18 +2304,18 @@
         "scenario": "SOCIAL_ENG",
         "fraud": 14,
         "recall_alerted": 1,
-        "recall_intervened": 0,
-        "caught_amount": 0,
+        "recall_intervened": 1,
+        "caught_amount": 785400,
         "runs": 0,
-        "detected": 0,
+        "detected": 1,
         "low_power": true
       },
       {
         "scenario": "STRUCTURING",
         "fraud": 72,
-        "recall_alerted": 0.9444444444444444,
-        "recall_intervened": 0.9444444444444444,
-        "caught_amount": 125308150,
+        "recall_alerted": 0.9583333333333334,
+        "recall_intervened": 0.9583333333333334,
+        "caught_amount": 126645550,
         "runs": 0,
         "detected": 9,
         "low_power": false
@@ -2337,7 +2337,7 @@
         "fraud": 14,
         "recall_alerted": 0.07142857142857142,
         "recall_intervened": 0.07142857142857142,
-        "caught_amount": 55550,
+        "caught_amount": 1660600,
         "runs": 0,
         "detected": 1,
         "low_power": true
@@ -2346,8 +2346,8 @@
         "scenario": "ATO_SIMSWAP",
         "fraud": 5,
         "recall_alerted": 1,
-        "recall_intervened": 0.4,
-        "caught_amount": 137450,
+        "recall_intervened": 0.6,
+        "caught_amount": 97350,
         "runs": 0,
         "detected": 1,
         "low_power": true
@@ -2376,18 +2376,18 @@
         "scenario": "SOCIAL_ENG",
         "fraud": 14,
         "recall_alerted": 1,
-        "recall_intervened": 0,
-        "caught_amount": 0,
+        "recall_intervened": 1,
+        "caught_amount": 785400,
         "runs": 0,
-        "detected": 0,
+        "detected": 1,
         "low_power": true
       },
       {
         "scenario": "STRUCTURING",
         "fraud": 72,
-        "recall_alerted": 0.9444444444444444,
-        "recall_intervened": 0.9444444444444444,
-        "caught_amount": 125308150,
+        "recall_alerted": 0.9583333333333334,
+        "recall_intervened": 0.9583333333333334,
+        "caught_amount": 126645550,
         "runs": 0,
         "detected": 9,
         "low_power": false
@@ -2619,10 +2619,10 @@
         "date": "2026-01-03",
         "scored": 143,
         "fraud": 67,
-        "recall": 0.9104477611940298,
-        "fpr": 0.013157894736842105,
-        "interventions": 62,
-        "workload_per_1000": 433.56643356643355
+        "recall": 0.9253731343283582,
+        "fpr": 0.02631578947368421,
+        "interventions": 64,
+        "workload_per_1000": 447.5524475524476
       }
     ],
     "neutral": [
@@ -2657,10 +2657,10 @@
         "date": "2026-01-03",
         "scored": 143,
         "fraud": 67,
-        "recall": 0.9104477611940298,
-        "fpr": 0.013157894736842105,
-        "interventions": 62,
-        "workload_per_1000": 433.56643356643355
+        "recall": 0.9253731343283582,
+        "fpr": 0.02631578947368421,
+        "interventions": 64,
+        "workload_per_1000": 447.5524475524476
       }
     ]
   },
@@ -2678,13 +2678,13 @@
         "scored": 55,
         "legit": 29,
         "fpr": 0,
-        "friction": 0.38181818181818183
+        "friction": 0.4
       },
       {
         "segment": "salaried",
         "scored": 176,
         "legit": 66,
-        "fpr": 0,
+        "fpr": 0.015151515151515152,
         "friction": 0.3693181818181818
       },
       {
@@ -2692,28 +2692,28 @@
         "scored": 108,
         "legit": 53,
         "fpr": 0,
-        "friction": 0.23148148148148148
+        "friction": 0.3611111111111111
       },
       {
         "segment": "student_parent",
         "scored": 39,
         "legit": 28,
-        "fpr": 0.03571428571428571,
-        "friction": 0.20512820512820512
+        "fpr": 0,
+        "friction": 0.1794871794871795
       },
       {
         "segment": "unknown",
         "scored": 10,
         "legit": 0,
         "fpr": 0,
-        "friction": 0.5
+        "friction": 0.7
       },
       {
         "segment": "urban_youth",
         "scored": 75,
         "legit": 58,
-        "fpr": 0.017241379310344827,
-        "friction": 0.2
+        "fpr": 0.034482758620689655,
+        "friction": 0.21333333333333335
       }
     ],
     "neutral": [
@@ -2729,13 +2729,13 @@
         "scored": 55,
         "legit": 29,
         "fpr": 0,
-        "friction": 0.38181818181818183
+        "friction": 0.4
       },
       {
         "segment": "salaried",
         "scored": 176,
         "legit": 66,
-        "fpr": 0,
+        "fpr": 0.015151515151515152,
         "friction": 0.3693181818181818
       },
       {
@@ -2743,28 +2743,28 @@
         "scored": 108,
         "legit": 53,
         "fpr": 0,
-        "friction": 0.23148148148148148
+        "friction": 0.3611111111111111
       },
       {
         "segment": "student_parent",
         "scored": 39,
         "legit": 28,
-        "fpr": 0.03571428571428571,
-        "friction": 0.20512820512820512
+        "fpr": 0,
+        "friction": 0.1794871794871795
       },
       {
         "segment": "unknown",
         "scored": 10,
         "legit": 0,
         "fpr": 0,
-        "friction": 0.5
+        "friction": 0.7
       },
       {
         "segment": "urban_youth",
         "scored": 75,
         "legit": 58,
-        "fpr": 0.017241379310344827,
-        "friction": 0.2
+        "fpr": 0.034482758620689655,
+        "friction": 0.21333333333333335
       }
     ]
   },
@@ -2772,87 +2772,87 @@
     "baseline": [
       {
         "threshold": 10,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 15,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 20,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 25,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 30,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 35,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 40,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 45,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 50,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 55,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 60,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 65,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 70,
@@ -2900,87 +2900,87 @@
     "neutral": [
       {
         "threshold": 10,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 15,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 20,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 25,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 30,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 35,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 40,
-        "recall": 0.8384279475982532,
-        "precision": 0.9896907216494846,
-        "fpr": 0.00847457627118644,
-        "alerts": 194
+        "recall": 0.8427947598253275,
+        "precision": 0.9846938775510204,
+        "fpr": 0.012711864406779662,
+        "alerts": 196
       },
       {
         "threshold": 45,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 50,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 55,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 60,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 65,
-        "recall": 0.5982532751091703,
-        "precision": 0.9856115107913669,
-        "fpr": 0.00847457627118644,
-        "alerts": 139
+        "recall": 0.6681222707423581,
+        "precision": 0.9807692307692307,
+        "fpr": 0.012711864406779662,
+        "alerts": 156
       },
       {
         "threshold": 70,
@@ -3029,20 +3029,20 @@
   "time_to_detect": {
     "baseline": {
       "runs": 19,
-      "detected": 17,
-      "detected_share": 0.8947368421052632,
-      "p50_minutes": 2.3585666666666665,
-      "p90_minutes": 11.42595,
-      "loss_before_detection": 1175550,
+      "detected": 18,
+      "detected_share": 0.9473684210526315,
+      "p50_minutes": 1.4349833333333333,
+      "p90_minutes": 10.123406666666666,
+      "loss_before_detection": 390150,
       "total_fraud_amount": 136547050
     },
     "neutral": {
       "runs": 19,
-      "detected": 17,
-      "detected_share": 0.8947368421052632,
-      "p50_minutes": 2.3585666666666665,
-      "p90_minutes": 11.42595,
-      "loss_before_detection": 1175550,
+      "detected": 18,
+      "detected_share": 0.9473684210526315,
+      "p50_minutes": 1.4349833333333333,
+      "p90_minutes": 10.123406666666666,
+      "loss_before_detection": 390150,
       "total_fraud_amount": 136547050
     }
   },
@@ -3052,9 +3052,9 @@
     "step_up_dropoff_probability": 0.08,
     "average_fee": 250,
     "fraud_recovery_factor": 0.35,
-    "net_benefit_baseline": 44189472.5,
+    "net_benefit_baseline": 45460085,
     "net_benefit_candidates": {
-      "neutral": 44189472.5
+      "neutral": 45460085
     }
   },
   "caveats": [

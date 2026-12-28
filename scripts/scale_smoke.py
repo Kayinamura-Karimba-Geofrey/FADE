@@ -2,8 +2,8 @@
 
 import json
 import os
-import shlex
 import secrets
+import shlex
 import socket
 import subprocess as sp
 import tempfile
@@ -51,13 +51,32 @@ def metrics(url):
 
 def run_k6(script, token, urls, rate, remote):
     args = [
-        "docker", "run", "--rm", "--network", "host", "-i",
-        "-e", "TOKEN=" + token,
-        "-e", "BASE_URLS=" + ",".join(urls),
-        "-e", f"RATE={rate}", "-e", "MAX_VUS=650", "-e", "DURATION=10s",
-        "grafana/k6:0.50.0", "run", "-q", "--summary-trend-stats=med,p(95),p(99)", "-",
+        "docker",
+        "run",
+        "--rm",
+        "--network",
+        "host",
+        "-i",
+        "-e",
+        "TOKEN=" + token,
+        "-e",
+        "BASE_URLS=" + ",".join(urls),
+        "-e",
+        f"RATE={rate}",
+        "-e",
+        "MAX_VUS=650",
+        "-e",
+        "DURATION=10s",
+        "grafana/k6:0.50.0",
+        "run",
+        "-q",
+        "--summary-trend-stats=med,p(95),p(99)",
+        "-",
     ]
-    payload = script + "\nexport function handleSummary(data) {return {stdout:JSON.stringify(data.metrics)}}"
+    payload = (
+        script
+        + "\nexport function handleSummary(data) {return {stdout:JSON.stringify(data.metrics)}}"
+    )
     if remote:
         # The remote host needs Docker and network access to the API host.
         remote_command = " ".join(shlex.quote(part) for part in args)
@@ -69,8 +88,11 @@ def main():
     remote = os.environ.get("K6_SSH_TARGET", "")
     public_host = os.environ.get("SCALE_PUBLIC_HOST", "127.0.0.1")
     api_bind = "0.0.0.0" if remote else "127.0.0.1"
-    evidence = {"generator": "ssh:" + remote if remote else "local Docker",
-                "api_host": public_host, "trials": []}
+    evidence = {
+        "generator": "ssh:" + remote if remote else "local Docker",
+        "api_host": public_host,
+        "trials": [],
+    }
     with tempfile.TemporaryDirectory() as tmp, ExitStack() as stack:
         root = Path(tmp)
         for name in ["decision-api", "dev-token"]:
@@ -144,8 +166,9 @@ def main():
             )
             print(row, flush=True)
             results.append(row)
-            evidence["trials"].append({"result": row, "api_metrics_before": before,
-                                       "api_metrics_after": after})
+            evidence["trials"].append(
+                {"result": row, "api_metrics_before": before, "api_metrics_after": after}
+            )
             time.sleep(2)
         Path("scale-smoke.json").write_text(json.dumps(results, indent=2) + "\n")
         Path("scale-smoke-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")

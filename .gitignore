@@ -62,3 +62,6 @@ replay/jobs/
 
 # Local backup bundles
 backups/
+
+# Root-level Go build outputs
+/feature-parity

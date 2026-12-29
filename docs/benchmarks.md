@@ -24,6 +24,21 @@
 - Each S1 report contains three runs. Scenarios S2–S9 were
   not run in the release window and are explicitly NOT_RUN rather than inferred.
 
+## Feature script A/B (2026-12-29)
+
+Rules only, three API replicas, 10 s per trial, two trials per build in
+alternating order, k6 on the same laptop. This is not the S1 scenario below,
+which includes ML and runs for 60 s.
+
+| target rps | p99 ms before | p99 ms after | degraded before | degraded after |
+| ---: | ---: | ---: | ---: | ---: |
+| 1,000 | 45.4 / 30.1 | 12.4 / 15.4 | 0.06% / 0.36% | 0% / 0% |
+| 2,000 | 99.8 / 100.9 | 88.5 / 88.5 | 27.6% / 28.0% | 5.8% / 5.4% |
+| 3,000 | 164.2 / 152.3 | 167.4 / 145.0 | 58.9% / 59.1% | 47.7% / 48.3% |
+
+The single Redis primary is the limit: scripts run one at a time, so requests
+queue there. Evidence: `bench/results/2026-12-29/latency-ab.json`.
+
 ## S1 steady (1,000 rps, 60 s, rules + ML)
 
 Measured on 2026-11-19, three consecutive runs:

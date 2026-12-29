@@ -436,3 +436,27 @@ func TestCashOutAndBankTransferAgentBranches(t *testing.T) {
 		t.Fatalf("bank transfer agent float: %+v", v)
 	}
 }
+
+// Redis freezes TIME inside scripts, which once left this metric at zero and
+// the cycle search without its time limit.
+func TestCycleSearchTimeIsMeasured(t *testing.T) {
+	if testRedisAddr == "" {
+		t.Skip("set FADE_TEST_REDIS_ADDR or start Docker")
+	}
+	client := redis.NewClient(&redis.Options{Addr: testRedisAddr})
+	defer client.Close()
+	var spent time.Duration
+	store := NewStoreWithNamespace(client, testConfig, time.Minute, time.Hour,
+		Hooks{Cycle: func(d time.Duration) { spent += d }}, "cycleclock:")
+	base := time.Now()
+	for i := 0; i < 50; i++ {
+		ev := benchEvent(i, base)
+		ev.TxnType, ev.AgentID = events.P2PSend, nil
+		if _, _, err := store.Compute(context.Background(), ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if spent <= 0 {
+		t.Fatal("cycle search reported no elapsed time")
+	}
+}

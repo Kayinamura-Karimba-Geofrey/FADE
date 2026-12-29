@@ -120,9 +120,7 @@ func loadConfig() (appConfig, error) {
 	pcfg.MaxConcurrency = envInt("MAX_CONCURRENCY", pcfg.MaxConcurrency)
 	pcfg.IdempotencyTTL = envDuration("IDEMPOTENCY_TTL", pcfg.IdempotencyTTL)
 	pcfg.Version = cfg.Version
-	if len(featuresCfg.KYCLimits) > 0 {
-		pcfg.TierLimits = featuresCfg.KYCLimits
-	}
+	pcfg.TierLimits = featuresCfg.TierHoldLimits
 	cfg.Pipeline = pcfg
 	cfg.RateLimits = map[string]api.RateLimit{
 		"service": {PerSecond: envFloat("SERVICE_RPS", 5000), Burst: envFloat("SERVICE_BURST", 10000)},

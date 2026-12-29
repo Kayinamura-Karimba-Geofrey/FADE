@@ -1,10 +1,11 @@
 {
   "rule_set": "prod",
-  "version": 2,
+  "version": 3,
   "author": "rules@fade",
-  "changelog": "Exclude unknown SIM change times from the recent-change rule",
+  "changelog": "Weight the model 75 percent and rules 25 percent after a held-out study",
   "config": {
     "combiner": {
+      "rule_weight": 0.25, "ml_weight": 0.75,
       "thresholds": {"step_up": 40, "hold": 65, "block": 85},
       "floors": {"STEP_UP": 40, "HOLD": 65, "BLOCK": 85}
     },

@@ -439,7 +439,7 @@ func (p *Pipeline) evaluate(ctx context.Context, ev *events.Event, vector featur
 		reasons = append(reasons, Reason{Source: "list", ID: "LIST_ALLOW",
 			Text:   "subject on ALLOW list (" + allowed.Subject + ")",
 			Params: map[string]string{"subject": allowed.Subject}})
-	} else if limit := p.cfg.TierLimit(int64(ev.Sender.KYCTier)); limit > 0 && ev.Amount > limit {
+	} else if p.cfg.ExceedsTierLimit(ev, vector.AmountSum24h) {
 		if decision.Severity() < rules.Hold.Severity() {
 			decision = rules.Hold
 		}
@@ -447,7 +447,7 @@ func (p *Pipeline) evaluate(ctx context.Context, ev *events.Event, vector featur
 			risk = 65
 		}
 		reasons = append(reasons, Reason{Source: "tier", ID: "TIER_LIMIT_EXCEEDED",
-			Text:   "amount above the daily KYC tier limit",
+			Text:   "24h outbound total above the KYC tier limit",
 			Params: map[string]string{"kyc_tier": strconv.FormatInt(int64(ev.Sender.KYCTier), 10)}})
 	}
 	p.metrics.ObserveStage("overrides", p.now().Sub(stage).Seconds())
@@ -586,7 +586,7 @@ func (p *Pipeline) degraded(ctx context.Context, ev *events.Event, cause string,
 		reasons = append(reasons, Reason{Source: "list", ID: "LIST_ALLOW",
 			Text:   "subject on ALLOW list (" + allowed.Subject + ")",
 			Params: map[string]string{"subject": allowed.Subject}})
-	} else if limit := p.cfg.TierLimit(int64(ev.Sender.KYCTier)); limit > 0 && ev.Amount > limit {
+	} else if p.cfg.ExceedsTierLimit(ev, 0) {
 		if decision.Severity() < rules.Hold.Severity() {
 			decision = rules.Hold
 		}

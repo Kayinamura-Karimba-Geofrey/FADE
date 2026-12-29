@@ -63,3 +63,6 @@ for tiers 1 and 2. The pipeline compares a single amount with 50,000 and
 500,000 RWF respectively. Reconcile these assumptions before interpreting
 policy holds as model mistakes. With empty lists the tier check alone exceeds
 the combined 1% budget, regardless of the model threshold.
+
+The live tier check has since moved to the sender's 24-hour outbound total with
+the generator's limits. The tables above keep the original single-amount check.

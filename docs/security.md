@@ -37,6 +37,11 @@ Controls present in the code:
 - Model artifacts are verified against a sha256 manifest at load.
 - Request body size and rate limits exist on the decision and admin endpoints.
 - File-backed list imports validate paths.
+- decision-api refuses missing, example or short secrets at startup unless
+  `ALLOW_INSECURE_SECRETS=1`.
+- Scorer reloads need `SCORER_ADMIN_TOKEN`, and models load only from
+  `MODEL_ROOT`.
+- Compose publishes stores, the scorer and monitoring on loopback only.
 
 Controls **not** implemented in the default Compose profile (checklist for a
 production deployment):
@@ -44,7 +49,7 @@ production deployment):
 - non-root containers, read-only root filesystem, dropped capabilities and
   `no-new-privileges`;
 - TLS/mTLS between services;
-- Redis `requirepass`/ACLs and separate Postgres roles (`fade_app`,
+- Redis ACLs (a password is set by `make env`) and separate Postgres roles (`fade_app`,
   `fade_audit_ro`, `fade_migrate`);
 - Redpanda SASL/SCRAM and topic ACLs;
 - Grafana/Prometheus authentication;

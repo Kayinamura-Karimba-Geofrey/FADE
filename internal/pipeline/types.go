@@ -107,13 +107,22 @@ func DefaultConfig() Config {
 		FeatureTimeout: 20 * time.Millisecond,
 		IdempotencyTTL: 24 * time.Hour,
 		MaxConcurrency: 2000,
-		TierLimits:     map[int]int64{1: 50_000, 2: 500_000, 3: 5_000_000},
+		TierLimits:     map[int]int64{1: 200_000, 2: 1_000_000, 3: 5_000_000},
 		Version:        "1.0.0",
 	}
 }
 
-// TierLimit returns the daily ceiling for a KYC tier (0 when unknown).
+// TierLimit returns the 24h outbound ceiling for a KYC tier (0 when unknown).
 func (c Config) TierLimit(tier int64) int64 { return c.TierLimits[int(tier)] }
+
+// ExceedsTierLimit reports whether an outbound event takes the sender's 24h
+// total above the tier ceiling. outbound24h includes the event; callers without
+// feature state pass zero and only the event's own amount is checked. Deposits
+// do not spend the allowance.
+func (c Config) ExceedsTierLimit(ev *events.Event, outbound24h int64) bool {
+	limit := c.TierLimit(int64(ev.Sender.KYCTier))
+	return limit > 0 && ev.IsOutbound() && max(ev.Amount, outbound24h) > limit
+}
 
 // FeatureComputer is the Phase 2 feature-store contract.
 type FeatureComputer interface {

@@ -4,6 +4,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -45,6 +46,12 @@ func run() error {
 	logger := obs.NewLogger(cfg.LogLevel)
 	logger.Info("starting decision-api", "version", version, "addr", cfg.HTTPAddr,
 		"rules", cfg.RulesDir, "spool", cfg.SpoolDir)
+	if err := checkSecrets(cfg.JWTSecret, cfg.PseudonymKey, os.Getenv("BOOTSTRAP_ADMIN_PASSWORD")); err != nil {
+		if os.Getenv("ALLOW_INSECURE_SECRETS") != "1" {
+			return fmt.Errorf("insecure configuration (set ALLOW_INSECURE_SECRETS=1 only for local development): %w", err)
+		}
+		logger.Warn("insecure secrets allowed for local development", "error", err)
+	}
 
 	root, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
@@ -138,11 +145,9 @@ func run() error {
 	manager.StartRollbackMonitor(ctx)
 
 	featureStore := features.NewStore(rdb, cfg.Features, 60*time.Second, 24*time.Hour, features.Hooks{})
-	var listSource pipeline.ListSource = pipeline.NewMemoryListSource()
-	if pgStore != nil {
-		listSource = pgStore
-	}
-	lists := pipeline.NewListCache(listSource, logger)
+	// Always read lists from Postgres: the pool recovers after a startup outage,
+	// and an in-memory fallback would silently ignore the block list until restart.
+	lists := pipeline.NewListCache(decisionStore, logger)
 	lists.Start(ctx)
 
 	var publisher pipeline.Publisher
@@ -160,14 +165,7 @@ func run() error {
 
 	var mlScorer rules.Scorer = rules.NoopScorer{}
 	if cfg.MLScorerURL != "" {
-		mlScorer = scoring.New(scoring.Config{
-			BaseURL:      cfg.MLScorerURL,
-			Timeout:      50 * time.Millisecond,
-			BatchSize:    32,
-			BatchWorkers: envInt("ML_BATCH_WORKERS", 1),
-			BatchWindow:  2 * time.Millisecond,
-			Metrics:      metrics,
-		})
+		mlScorer = scoring.NewLive(cfg.MLScorerURL, envInt("ML_BATCH_WORKERS", 1), metrics)
 	}
 	p := pipeline.New(pipeline.Deps{
 		Rules: manager, Features: featureStore, Scorer: mlScorer, Idem: pipeline.NewRedisIdempotency(rdb),

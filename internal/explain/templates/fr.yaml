@@ -26,7 +26,7 @@ templates:
 
   LIST_BLOCK: "le {subject} figure sur la liste de blocage"
   LIST_ALLOW: "le {subject} figure sur la liste d'autorisation"
-  TIER_LIMIT_EXCEEDED: "le montant dépasse la limite quotidienne du niveau KYC {kyc_tier}"
+  TIER_LIMIT_EXCEEDED: "le total envoyé sur 24 heures dépasse la limite quotidienne du niveau KYC {kyc_tier}"
   ML_VERY_HIGH_CONFIDENCE: "le modèle de risque signale une confiance très élevée de fraude"
   FAIL_POLICY: "la décision a été prise en mode dégradé en raison de {cause}"
 

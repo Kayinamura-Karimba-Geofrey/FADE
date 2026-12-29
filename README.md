@@ -21,22 +21,23 @@ Median of the recorded runs per scenario (see each evidence file for the full 3-
 
 | metric | measured | target |
 | --- | --- | --- |
-| Recall @ ≤1% FPR (combined) | 31.2% (95% CI 25.9%–37.0%) | ≥ 85% |
-| FPR (combined) | 1.46% | ≤ 1% |
-| Recall lift over rules-only | +3.4 points | ≥ +10 |
+| Recall @ ≤1% FPR (combined) | 95.4% (95% CI 92.5%–97.2%) | ≥ 85% |
+| FPR (combined) | 0.33% | ≤ 1% |
+| Recall lift over rules-only | +2.8 points | ≥ +10 |
 | Cold-start recall (accounts < 7 d) | n/a (not identified in partial window) | reported |
-| Worst segment FPR ratio | 3.14× | ≤ 2× |
+| Worst segment FPR ratio | 2.61× | ≤ 2× |
 
 | scenario | fraud events | combined recall (95% CI) |
 | --- | --- | --- |
-| AGENT_FRAUD | 12 | 75.0% (CI 46.8%–91.1%) |
-| ATO_SIMSWAP | 6 | 83.3% (CI 43.6%–97.0%) |
-| CIRCULAR | 15 | 33.3% (CI 15.2%–58.3%) |
-| SOCIAL_ENG | 30 | 63.3% (CI 45.5%–78.1%) |
-| STRUCTURING | 91 | 100.0% (CI 95.9%–100.0%) |
-| VELOCITY | 112 | 75.0% (CI 66.2%–82.1%) |
+| AGENT_FRAUD | 18 | 100.0% (CI 82.4%–100.0%) |
+| ATO_SIMSWAP | 8 | 75.0% (CI 40.9%–92.9%) |
+| CIRCULAR | 16 | 62.5% (CI 38.6%–81.5%) |
+| MULE | 17 | 94.1% (CI 73.0%–99.0%) |
+| SOCIAL_ENG | 18 | 94.4% (CI 74.2%–99.0%) |
+| STRUCTURING | 96 | 100.0% (CI 96.2%–100.0%) |
+| VELOCITY | 150 | 88.7% (CI 82.6%–92.8%) |
 
-Dataset: `data/eval` hash `39c99434f3d24b5c…`, window 1.00 days. Evidence: [bench/results/2026-12-15-rerun/detection.json](bench/results/2026-12-15-rerun/detection.json).
+Dataset: `small-seeds-4103-4104` hash `f5fc57b6422e662d…`, window 14.00 days. Evidence: [bench/results/2026-12-29/detection.json](bench/results/2026-12-29/detection.json).
 
 ### Failure-mode verification
 
@@ -123,7 +124,7 @@ Evidence: [bench/results/2026-11-19/operations.json](bench/results/2026-11-19/op
 ## Quick start
 
 ```bash
-cp .env.example .env     # review/change the secrets
+make env                 # create .env with random secrets
 make up                  # build + start infra AND app profiles
 make migrate             # apply database migrations (also runs in `make up`)
 make ps                  # wait until everything is healthy
@@ -146,7 +147,7 @@ make up-infra    # redpanda, redis, postgres, prometheus, grafana
 
 ## Environment variables
 
-`.env.example` is copied to `.env` automatically by the `up` targets. Each
+The `up` targets create `.env` from `.env.example` with random secrets. Each
 variable, its meaning and default:
 
 | Variable | Meaning | Default |
@@ -161,7 +162,10 @@ variable, its meaning and default:
 | `HTTP_ADDR` | decision-api listen address | `:8080` |
 | `LOG_LEVEL` | slog level: `debug`, `info`, `warn`, `error` | `info` |
 | `ML_SCORER_URL` | Base URL of the ML scoring service | `http://ml-scorer:8000` |
-| `JWT_SECRET` | HMAC secret for auth tokens (change it) | `change-me` |
+| `REDIS_PASSWORD` | Redis password; empty disables authentication | generated |
+| `SCORER_ADMIN_TOKEN` | Bearer token for the scorer's `/admin/reload`; empty disables it | generated |
+| `JWT_SECRET` | HMAC secret for auth tokens, at least 32 characters | generated |
+| `ALLOW_INSECURE_SECRETS` | `1` lets decision-api start with example or weak secrets | unset |
 | `JWT_ISSUER` | Expected `iss` claim; empty disables the check | empty |
 | `RULES_DIR` | Directory watched for rule documents | `rules` |
 | `SPOOL_DIR` | Disk spool for decisions when Postgres is unavailable | `./spool` |
@@ -183,12 +187,12 @@ Local API without Docker: run Redis and `go run ./cmd/decision-api` with
 | Port | Service | Scope | Purpose |
 | --- | --- | --- | --- |
 | 8080 | decision-api | host | HTTP API (`/healthz`, `/readyz`, `/metrics`) |
-| 8000 | ml-scorer | host | FastAPI ML service (`/healthz`, `/metrics`) |
+| 8000 | ml-scorer | loopback | FastAPI ML service (`/healthz`, `/metrics`) |
 | 3000 | dashboard | host | Next.js analyst dashboard |
-| 3001 | grafana | host | Grafana UI (dashboards) |
-| 9090 | prometheus | host | Prometheus UI / API |
-| 5432 | postgres | host | PostgreSQL 16 |
-| 6379 | redis | container network | Redis 7 (`redis:6379`), use `make redis-cli` |
+| 3001 | grafana | loopback | Grafana UI (dashboards) |
+| 9090 | prometheus | loopback | Prometheus UI / API |
+| 5432 | postgres | loopback | PostgreSQL 16 |
+| 6380 | redis | loopback | Redis 7 (`redis:6379` inside the network), use `make redis-cli` |
 | 9092 | redpanda | container network | Kafka API (`redpanda:9092`) |
 | 9644 | redpanda | container network | Redpanda admin API |
 

@@ -326,6 +326,50 @@ func TestRedisDownSkipsFeaturesAndAppliesLists(t *testing.T) {
 	}
 }
 
+func TestTierLimitUsesOutbound24hTotal(t *testing.T) {
+	const reason = "TIER_LIMIT_EXCEEDED"
+	cases := []struct {
+		name    string
+		txnType string
+		amount  int64
+		sum24h  int64
+		down    bool
+		want    bool
+	}{
+		{"single payment under the daily limit", events.P2PSend, 60_000, 60_000, false, false},
+		{"exactly at the limit", events.P2PSend, 60_000, 200_000, false, false},
+		{"small payment crosses the total", events.P2PSend, 50, 200_050, false, true},
+		{"deposit after heavy spending", events.CashIn, 50, 500_000, false, false},
+		{"degraded checks the amount alone", events.P2PSend, 200_050, 0, true, true},
+		{"degraded under the limit", events.P2PSend, 60_000, 0, true, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			ff := &fakeFeatures{vec: features.FeatureVector{AmountSum24h: c.sum24h}, status: features.StatusOK}
+			if c.down {
+				ff.err = errors.New("redis down")
+			}
+			p, _ := newPipeline(t, loadManager(t, rulesTemplate, 1), ff, nil, NewMemoryIdempotency(), DefaultConfig())
+			ev := testEvent()
+			ev.TxnType, ev.Amount, ev.Sender.KYCTier = c.txnType, c.amount, 1
+			dec, err := p.Decide(context.Background(), ev, Options{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := false
+			for _, r := range dec.Reasons {
+				got = got || r.ID == reason
+			}
+			if got != c.want {
+				t.Fatalf("tier hold=%v want %v (reasons=%+v)", got, c.want, dec.Reasons)
+			}
+			if got && dec.Decision.Severity() < rules.Hold.Severity() {
+				t.Fatalf("decision=%s want at least HOLD", dec.Decision)
+			}
+		})
+	}
+}
+
 func TestPrecedenceMatrix(t *testing.T) {
 	type tc struct {
 		name       string
@@ -343,7 +387,6 @@ func TestPrecedenceMatrix(t *testing.T) {
 		{"allow list beats threshold", 5000, 2, false, true, rules.Allow, "LIST_ALLOW"},
 		{"rule BLOCK", 200000, 2, false, false, rules.Block, "R-TST-002"},
 		{"rule STEP_UP", 500, 2, false, false, rules.StepUp, "R-TST-001"},
-		{"tier limit raises to HOLD", 60000, 1, false, false, rules.Hold, "TIER_LIMIT_EXCEEDED"},
 		{"thresholds only", 50, 2, false, false, rules.Allow, ""},
 	}
 	for _, c := range cases {

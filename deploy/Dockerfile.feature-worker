@@ -20,10 +20,15 @@ RUN go build -trimpath \
 FROM alpine:3.25.0
 
 RUN apk add --no-cache ca-certificates wget \
-    && adduser -D -u 10001 fade
+    && adduser -D -u 10001 fade \
+    && install -d -o fade -g fade -m 0750 /var/lib/fade/spool
 
 COPY --from=builder /out/feature-worker /usr/local/bin/feature-worker
 COPY --from=builder /src/config/features.yaml /etc/fade/features.yaml
+COPY --from=builder /src/rules /etc/fade/rules
+
+ENV RULES_DIR=/etc/fade/rules \
+    SPOOL_DIR=/var/lib/fade/spool
 
 USER fade
 EXPOSE 8083

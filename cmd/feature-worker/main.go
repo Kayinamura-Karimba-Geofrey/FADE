@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -25,6 +26,7 @@ import (
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/obs"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/pipeline"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/rules"
+	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/scoring"
 	"github.com/Kayinamura-Karimba-Geofrey/FADE/internal/store"
 )
 
@@ -152,8 +154,8 @@ func shutdown(srv *http.Server, logger *slog.Logger) {
 }
 
 // buildDecider wires the same pipeline.Decide function used by the HTTP API.
-// The worker may run without Postgres; decisions are then published to Kafka
-// and the spool absorbs persistence failures.
+// It needs Postgres at startup to load the allow and block lists. Later outages
+// keep the last loaded lists, and the spool absorbs persistence failures.
 func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 	metrics *obs.Metrics, featureStore *features.Store, rdb *redis.Client) (ingest.Decider, func(), error) {
 	rulesDir := os.Getenv("RULES_DIR")
@@ -163,6 +165,28 @@ func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 	spoolDir := os.Getenv("SPOOL_DIR")
 	if spoolDir == "" {
 		spoolDir = "./spool"
+	}
+
+	pool, err := store.OpenPostgresPool(ctx, cfg.PostgresDSN())
+	if err != nil {
+		return nil, nil, err
+	}
+	ready := false
+	defer func() {
+		if !ready {
+			pool.Close()
+		}
+	}()
+	pgStore := pipeline.NewPostgresStore(pool)
+	lists := pipeline.NewListCache(pgStore, logger)
+	listCtx, listCancel := context.WithTimeout(ctx, store.ConnectTimeout)
+	err = lists.Refresh(listCtx)
+	listCancel()
+	if err != nil {
+		return nil, nil, fmt.Errorf("load allow and block lists: %w", err)
+	}
+	if err := pgStore.EnsureSchema(ctx); err != nil {
+		logger.Warn("decision schema ensure failed", "error", err)
 	}
 
 	manager := rules.NewManager(rulesDir, logger, nil, rules.Hooks{
@@ -179,13 +203,6 @@ func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 	}
 	manager.StartRollbackMonitor(ctx)
 
-	var pgStore *pipeline.PostgresStore
-	if pool, err := store.NewPostgresPool(ctx, cfg.PostgresDSN()); err == nil {
-		pgStore = pipeline.NewPostgresStore(pool)
-		_ = pgStore.EnsureSchema(ctx)
-	} else {
-		logger.Warn("async decision persistence degraded", "error", err)
-	}
 	var publisher pipeline.Publisher
 	if p, err := pipeline.NewKafkaPublisher(cfg.KafkaBrokers, "txn.decisions"); err == nil {
 		publisher = p
@@ -194,17 +211,28 @@ func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 	}
 	persister := pipeline.NewAsyncPersister(pgStore, publisher, spoolDir, logger, metrics)
 	persister.Start(ctx)
-	lists := pipeline.NewListCache(pipeline.NewMemoryListSource(), logger)
 	lists.Start(ctx)
 
+	var scorer rules.Scorer = rules.NoopScorer{}
+	if url := os.Getenv("ML_SCORER_URL"); url != "" {
+		workers, _ := strconv.Atoi(os.Getenv("ML_BATCH_WORKERS"))
+		scorer = scoring.NewLive(url, max(workers, 1), metrics)
+	} else {
+		logger.Warn("ML_SCORER_URL is empty; async decisions use rules only")
+	}
+
 	pcfg := pipeline.DefaultConfig()
-	pcfg.TierLimits = cfg.Features.KYCLimits
+	pcfg.TierLimits = cfg.Features.TierHoldLimits
 	p := pipeline.New(pipeline.Deps{
-		Rules: manager, Features: featureStore, Idem: pipeline.NewRedisIdempotency(rdb),
+		Rules: manager, Features: featureStore, Scorer: scorer, Idem: pipeline.NewRedisIdempotency(rdb),
 		Fallback: pipeline.NewMemoryIdempotency(), Lists: lists, Sink: persister,
 		Store: pgStore, Metrics: metrics, Logger: logger, Config: pcfg,
 	})
-	closeFn := func() { persister.Close() }
+	ready = true
+	closeFn := func() {
+		persister.Close()
+		pool.Close()
+	}
 	return p, closeFn, nil
 }
 

@@ -242,9 +242,13 @@ Precedence, highest first:
 3. **ALLOW list** hit: decision `ALLOW` unless (1) or (2) applied. A non-BLOCK
    rule action (`STEP_UP`/`HOLD`) does not defeat an allow-list entry.
 4. **Combiner thresholds**, raised by the KYC tier ceiling: if
-   `amount > tier_daily_limit(kyc_tier)` the decision is at least `HOLD` with
-   reason `TIER_LIMIT_EXCEEDED`. Limits are the Phase 2 defaults: tier 1
-   `50,000`, tier 2 `500,000`, tier 3 `5,000,000` RWF.
+   the sender's outbound total over the last 24 hours, including this event,
+   exceeds the tier limit, the decision is at least `HOLD` with reason
+   `TIER_LIMIT_EXCEEDED`. Limits come from `tier_hold_limits_rwf` in
+   `config/features.yaml`: tier 1 `200,000`, tier 2 `1,000,000`, tier 3
+   `5,000,000` RWF. Deposits (`CASH_IN`) are exempt. Degraded decisions have no
+   24-hour total and check the amount alone. The separate
+   `kyc_daily_limits_rwf` values only scale the `near_limit_ratio` model input.
 
 Lists are cached in memory and refreshed every 10 seconds and immediately
 after an administrative change. An entry may carry `expires_at`; expired
@@ -333,6 +337,7 @@ Dataset `data/small`: 38,584 events, 164 fraud, 38,420 legit. Result: caught 145
 (88.41%), blocked 104, false positives 559, FPR 1.46%, degraded 0. The dominant
 false-positive source is the KYC tier ceiling (495 legitimate events above the
 daily limit), which is a deterministic Phase 2 override rather than a rule.
+These figures predate the 24-hour total check described above.
 
 | Rule | Mode | Fires | TP | FP | Precision |
 | --- | --- | ---: | ---: | ---: | ---: |

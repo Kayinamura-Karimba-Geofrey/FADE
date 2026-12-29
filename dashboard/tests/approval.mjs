@@ -168,6 +168,8 @@ try {
   await admin.click("Reassign case");
   await assigned(lead, first);
   await assigned(auditor, first);
+  // The analyst acts next and must hold the current case version.
+  await assigned(analyst, first);
   console.log(
     "Lead assignment, admin reassignment and live ownership changes passed",
   );

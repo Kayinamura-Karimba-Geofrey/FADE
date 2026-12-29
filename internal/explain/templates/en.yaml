@@ -32,7 +32,7 @@ templates:
   # ------------------------------------------------------------- system reasons
   LIST_BLOCK: "the {subject} is on the block list"
   LIST_ALLOW: "the {subject} is on the allow list"
-  TIER_LIMIT_EXCEEDED: "the amount is above the daily limit for KYC tier {kyc_tier}"
+  TIER_LIMIT_EXCEEDED: "the sender's 24-hour total is above the daily limit for KYC tier {kyc_tier}"
   ML_VERY_HIGH_CONFIDENCE: "the risk model reports very high fraud confidence"
   FAIL_POLICY: "the decision was made in degraded mode because {cause}"
 

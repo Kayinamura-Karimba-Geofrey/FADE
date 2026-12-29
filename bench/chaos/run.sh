@@ -9,7 +9,7 @@ export PATH=/home/kayi/.local/go/bin:/home/kayi/.local/bin:$PATH
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 export PATH="/home/kayi/.local/go/bin:$PATH"
-export JWT_SECRET="${JWT_SECRET:-change-me}"
+export JWT_SECRET="${JWT_SECRET:-$(sed -n 's/^JWT_SECRET=//p' .env)}"
 TOKEN=$(go run ./cmd/dev-token 2>/dev/null || true)
 ADMIN_TOKEN=$(go run ./cmd/dev-token -role admin 2>/dev/null || true)
 docker exec fade-redis-1 redis-cli FLUSHALL >/dev/null 2>&1 || true

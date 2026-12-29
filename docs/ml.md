@@ -170,7 +170,8 @@ explanation. SHAP has a 10 ms budget; if exceeded the response sets
 
 Startup performs 100 warm-up predictions and verifies 200 golden vectors within
 `1e-6`; it refuses to start on a mismatch. `/admin/reload` validates a candidate
-artifact fully before atomically swapping it. `/readyz` requires a loaded model
+artifact fully before atomically swapping it. It needs the
+`SCORER_ADMIN_TOKEN` bearer token and accepts only versions under `MODEL_ROOT`. `/readyz` requires a loaded model
 and a successful warm-up.
 
 ## 8. Training-serving skew

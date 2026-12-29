@@ -137,6 +137,14 @@ make redis-flush CONFIRM=yes  # DESTRUCTIVE: clear feature state
 `make up` publishes Redis on host `6380` and the Redpanda external listener on
 `19092`; containers use `redis:6379` and `redpanda:9092`.
 
+### Decision mode
+
+`DECIDE=true` makes the worker decide each `txn.raw` event with the same rules,
+model, lists and tier limits as the API. It refuses to start until it can read
+the allow and block lists from Postgres. Late events and reused event IDs with a
+different payload go to the dead-letter topic; overload is retried. Leave it off
+when the API decides the same events, because both share feature state.
+
 ### Parity and reference
 
 `generator/reference_features.py` is an independent Python implementation of

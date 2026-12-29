@@ -23,8 +23,8 @@ within 30 days for high-severity issues.
 
 FADE is a local/offline reference deployment. Before exposing it to a network:
 
-- replace every default secret in `.env` (`POSTGRES_PASSWORD`, `JWT_SECRET`,
-  `GRAFANA_ADMIN_PASSWORD`);
+- replace `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD`, which `make env`
+  leaves at their defaults;
 - terminate TLS in front of the decision API and dashboard;
 - restrict `/metrics` and Grafana to an internal network;
 - keep the ML scorer and Redis on a private network;

@@ -388,10 +388,9 @@ never fired on the dataset.
 - `R-ATO-001` also accepts a SIM change within the last hour, which catches the
 three ATO events whose device was not new.
 
-CIRCULAR recall (4/8) is limited by the frozen Phase 2 feature: only 4 of the 8
-labelled circular events report `cycle_len_2_4 >= 2`. `R-CIR-001` fires on every
-event where the graph closes a cycle; recovering the rest needs a Phase 2
-feature change, not a rule threshold.
+CIRCULAR recall (4/8) in this run was held down by two defects in the cycle
+search, since fixed. See [benchmarks](benchmarks.md#pooled-rerun-after-the-cycle-fixes).
+The transfers that open a ring cannot be flagged as a cycle.
 
 ## Security notes
 

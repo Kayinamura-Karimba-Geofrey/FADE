@@ -172,6 +172,27 @@ intervals. These populations differ from the March window above, so the two runs
 do not isolate the effect of either change. All data comes from the project's own
 simulator. [Evidence](../bench/results/2026-12-29/detection.json).
 
+### Pooled rerun after the cycle fixes
+
+Two defects hid circular transfers. The cycle cache expired by wall-clock time,
+so replays reused "no cycle" answers hours old in event time. The neighbour
+limit also kept an account's ten oldest transfers instead of its newest.
+
+On seeds 4107 and 4108, unused until then, circular recall rose from 8/16 to
+14/16 with the same 266 false positives. All seeds held out from weight tuning
+(4103 to 4108, six populations, 226,671 events, 958 frauds) give:
+
+| config | recall | FPR | recall at ≤1% FPR | fraud blocked | legitimate blocked |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| rules v3 + model | 89.6% | 0.35% | 96.1% | 339 | 1 |
+
+Recall per seed ranges from 77.1% to 94.9%, so the two-seed 91.6% above was
+favourable. Resampling whole fraud runs gives a 95% interval of 85.9% to 92.7%,
+wider than the per-event interval in the report. Most misses are slow, low-value
+bursts that stay under both velocity rules. Seed 4106 exposed the neighbour
+defect, so it is not independent of that fix.
+[Evidence](../bench/results/2026-12-29-rerun/detection.json).
+
 ## Failure-mode and chaos runs
 
 `bench/chaos/run.sh` exercises C1–C14 and writes

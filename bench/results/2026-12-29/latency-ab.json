@@ -1,0 +1,13 @@
+{
+  "method": "scripts/scale_smoke.py harness, 3 API replicas, rules only (no ML scorer), k6 on the same laptop, 10 s per trial, builds alternated old/new/old/new",
+  "baseline_commit": "fb6798e41930313ed2c3aff50db13ed80e6ff042",
+  "trials": [
+    {"build": "old", "rps": 1000, "p99_ms": [45.4, 30.1], "degraded": [0.0006, 0.0036]},
+    {"build": "new", "rps": 1000, "p99_ms": [12.4, 15.4], "degraded": [0, 0]},
+    {"build": "old", "rps": 2000, "p99_ms": [99.8, 100.9], "degraded": [0.2755, 0.2797]},
+    {"build": "new", "rps": 2000, "p99_ms": [88.5, 88.5], "degraded": [0.0583, 0.0542]},
+    {"build": "old", "rps": 3000, "p99_ms": [164.2, 152.3], "degraded": [0.5890, 0.5909]},
+    {"build": "new", "rps": 3000, "p99_ms": [167.4, 145.0], "degraded": [0.4769, 0.4826]}
+  ],
+  "script": {"old_us_per_call": [401, 415], "new_us_per_call": [310, 261], "old_inner_calls": 75, "new_inner_calls": 48}
+}

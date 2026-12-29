@@ -31,7 +31,7 @@ local cap = a.cap
 local histCap = a.hist_cap
 local dayKey = a.day_key
 local dayCutoff = a.day_cutoff
-local dayKeys = a.day_keys
+local dayFrom = a.day_from
 local hourKeys = a.hour_keys
 local currentHour = a.current_hour
 local hourCutoff = a.hour_cutoff
@@ -78,12 +78,11 @@ local function n(v) return tonumber(v) or 0 end
 
 local function fmt(v) return string.format('%.0f', v or 0) end
 
+-- Redis freezes TIME while a script runs, so elapsed time needs the CPU clock.
+local function micros() return os.clock() * 1000000 end
+
 -- Search backwards from recipient to sender. The sender terminates the search,
 -- so writing its new outgoing edge has no effect on the result.
-local function micros()
-  local ts = redis.call('TIME')
-  return tonumber(ts[1]) * 1000000 + tonumber(ts[2])
-end
 
 local function findCycle(deadline)
   local frontier = {recipientID}
@@ -168,32 +167,52 @@ local function priorSnapshot(key)
   return nil
 end
 
-local function trimSet(key, cut, limit)
-  redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. fmt(cut))
-  local size = redis.call('ZCARD', key)
-  local dropped = 0
-  if size > limit then
-    dropped = size - limit
-    redis.call('ZREMRANGEBYRANK', key, 0, dropped - 1)
+-- Most accounts leave several windows empty, so sizes are kept to skip reads
+-- and TTL refreshes on keys that do not exist.
+local capped = 0
+local size = {}
+local function trimSet(key, cut)
+  local count = redis.call('ZCARD', key)
+  if count > 0 then
+    count = count - redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. fmt(cut))
+    if count > cap then
+      capped = capped + count - cap
+      redis.call('ZREMRANGEBYRANK', key, 0, count - cap - 1)
+      count = cap
+    end
   end
-  return dropped
+  size[key] = count
 end
 
-local function windowCount(key, windowMS)
-  return redis.call('ZCOUNT', key, '(' .. fmt(t - windowMS), fmt(t))
+local function add(key, member)
+  redis.call('ZADD', key, fmt(t), member)
+  size[key] = size[key] + 1
 end
 
-local function sumRange(key, minScore, maxScore)
-  local rows = redis.call('ZRANGEBYSCORE', key, minScore, maxScore)
+local function range(key, windowMS, ...)
+  if size[key] == 0 then return {} end
+  return redis.call('ZRANGEBYSCORE', key, '(' .. fmt(t - windowMS), fmt(t), ...)
+end
+
+-- Append a snapshot. A history holding only this event has nothing to trim.
+local function addHistory(key, member, cut)
+  redis.call('ZADD', key, fmt(t), member)
+  local count = redis.call('ZCARD', key)
+  if count > histCap then redis.call('ZREMRANGEBYRANK', key, 0, count - histCap - 1) end
+  if count > 1 then redis.call('ZREMRANGEBYSCORE', key, '-inf', '(' .. fmt(cut)) end
+end
+
+local function sumRange(key, windowMS)
+  local rows = range(key, windowMS)
   local total = 0
   for _, member in ipairs(rows) do
     total = total + n(string.match(member, ':(%d+)$'))
   end
-  return total, #rows
+  return total
 end
 
-local function distinct(key, minScore, maxScore, target)
-  local rows = redis.call('ZRANGEBYSCORE', key, minScore, maxScore)
+local function distinct(key, windowMS, target)
+  local rows = range(key, windowMS)
   local seen = {}
   local count = 0
   local present = 0
@@ -209,6 +228,7 @@ local function distinct(key, minScore, maxScore, target)
 end
 
 local function latestScore(key, maxScore)
+  if size[key] == 0 then return 0 end
   local first = redis.call('ZREVRANGEBYSCORE', key, fmt(maxScore), '-inf', 'WITHSCORES', 'LIMIT', 0, 1)
   if #first > 0 then
     local score = n(first[2])
@@ -258,24 +278,23 @@ local recipBase = priorSnapshot(recipHistKey)
 
 local cut = watermark - windowRetentionMS
 if cut < 0 then cut = 0 end
-local capped = 0
-capped = capped + trimSet(sendKey, cut, cap)
-capped = capped + trimSet(inKey, cut, cap)
-capped = capped + trimSet(recipKey, cut, cap)
-capped = capped + trimSet(recipInKey, cut, cap)
-capped = capped + trimSet(recipSendKey, cut, cap)
+trimSet(sendKey, cut)
+trimSet(inKey, cut)
+trimSet(recipKey, cut)
+trimSet(recipInKey, cut)
+trimSet(recipSendKey, cut)
 local devCut = watermark - deviceRetentionMS
 if devCut < 0 then devCut = 0 end
-capped = capped + trimSet(devKey, devCut, cap)
+trimSet(devKey, devCut)
 local rsCut = watermark - recipSendersRetentionMS
 if rsCut < 0 then rsCut = 0 end
-capped = capped + trimSet(recipSendersKey, rsCut, cap)
+trimSet(recipSendersKey, rsCut)
 
 -- 3. Read prior aggregates. One 24h send-window read serves velocity, amount,
 -- small-run and outbound-1h aggregates.
 local vel1m, vel10m, vel1h = 0, 0, 0
 local amt10m, amt24h, smallRun, out1h = 0, 0, 0, 0
-local sendRows = redis.call('ZRANGEBYSCORE', sendKey, '(' .. fmt(t - 86400000), fmt(t), 'WITHSCORES')
+local sendRows = range(sendKey, 86400000, 'WITHSCORES')
 for i = 1, #sendRows, 2 do
   local score = n(sendRows[i + 1])
   local a = n(string.match(sendRows[i], ':(%d+)$'))
@@ -291,29 +310,33 @@ for i = 1, #sendRows, 2 do
     if a >= smallLower and a <= smallUpper then smallRun = smallRun + 1 end
   end
 end
-local distinctRecip, recipPresent = distinct(recipKey, '(' .. fmt(t - 86400000), fmt(t), recipientID)
+local distinctRecip, recipPresent = distinct(recipKey, 86400000, recipientID)
 
 local dailyCount, dailySum, dailySumsq = 0, 0, 0
-local dailyValues = redis.call('HMGET', dailyKey, unpack(dayKeys))
-for _, value in ipairs(dailyValues) do
-  if value then
-    local c, s, q = string.match(value, '^(%d+),(%d+),(%d+)$')
+local daily = redis.call('HGETALL', dailyKey)
+local dailyToday
+for i = 1, #daily, 2 do
+  local day = daily[i]
+  if day == dayKey then dailyToday = daily[i + 1] end
+  if day >= dayFrom and day <= dayKey then
+    local c, s, q = string.match(daily[i + 1], '^(%d+),(%d+),(%d+)$')
     dailyCount = dailyCount + n(c)
     dailySum = dailySum + n(s)
     dailySumsq = dailySumsq + n(q)
   end
 end
 
-local devAccounts, devPresent = distinct(devKey, '(' .. fmt(t - 604800000), fmt(t), senderID)
-local edgeLast = n(redis.call('HGET', edgeKey, 'last_ms'))
-local senderAccounts, senderPresent = distinct(recipSendersKey, '(' .. fmt(t - 86400000), fmt(t), senderID)
+local devAccounts, devPresent = distinct(devKey, 604800000, senderID)
+local edge = redis.call('HMGET', edgeKey, 'last_ms', 'last_transfer_ms', 'count', 'total')
+local edgeLast = n(edge[1])
+local senderAccounts, senderPresent = distinct(recipSendersKey, 86400000, senderID)
 local lastIn = latestScore(recipInKey, t)
 local lastCashout = 0
 if recipBase then lastCashout = recipBase.cashout end
 local lastInbound = lastIn
 if recipientIn == 1 then lastInbound = t end
 
-local in1h = sumRange(inKey, '(' .. fmt(t - 3600000), fmt(t))
+local in1h = sumRange(inKey, 3600000)
 
 local agentIn24, agentOut24, agentNet = 0, 0, 0
 if agentID ~= '' then
@@ -360,49 +383,47 @@ if txnType == 'CASH_OUT' then
 end
 
 if senderOut == 1 then
-  redis.call('ZADD', sendKey, fmt(t), eventID .. ':' .. fmt(amount))
-  redis.call('ZADD', recipKey, fmt(t), recipientID .. ':' .. eventID)
+  add(sendKey, eventID .. ':' .. fmt(amount))
+  add(recipKey, recipientID .. ':' .. eventID)
 end
 if senderIn == 1 then
-  redis.call('ZADD', inKey, fmt(t), eventID .. ':' .. fmt(amount))
+  add(inKey, eventID .. ':' .. fmt(amount))
 end
 if recipientIn == 1 then
-  redis.call('ZADD', recipInKey, fmt(t), eventID .. ':' .. fmt(amount))
-  redis.call('ZADD', recipSendersKey, fmt(t), senderID .. ':' .. eventID)
+  add(recipInKey, eventID .. ':' .. fmt(amount))
+  add(recipSendersKey, senderID .. ':' .. eventID)
 end
 if recipientOut == 1 then
-  redis.call('ZADD', recipSendKey, fmt(t), eventID .. ':' .. fmt(amount))
+  add(recipSendKey, eventID .. ':' .. fmt(amount))
 end
 if deviceID ~= '' then
-  redis.call('ZADD', devKey, fmt(t), senderID .. ':' .. eventID)
+  add(devKey, senderID .. ':' .. eventID)
 end
 
 if senderOut == 1 then
-  local value = redis.call('HGET', dailyKey, dayKey)
-  local c, s, q = string.match(value or '0,0,0', '^(%d+),(%d+),(%d+)$')
+  local c, s, q = string.match(dailyToday or '0,0,0', '^(%d+),(%d+),(%d+)$')
   local nc, ns, nq = n(c) + 1, n(s) + amount, n(q) + amount * amount
   redis.call('HSET', dailyKey, dayKey, fmt(nc) .. ',' .. fmt(ns) .. ',' .. fmt(nq))
 end
 
 if recipientID ~= '' then
-  local edgeTotal = redis.call('HGET', edgeKey, 'last_ms')
-  local edgeLastBefore = n(edgeTotal)
-  redis.call('HINCRBY', edgeKey, 'count', 1)
-  redis.call('HINCRBY', edgeKey, 'total', amount)
-  if t >= edgeLastBefore then
-    redis.call('HSET', edgeKey, 'last_ms', fmt(t))
+  local fields = {'count', fmt(n(edge[3]) + 1), 'total', fmt(n(edge[4]) + amount)}
+  if t >= edgeLast then
+    fields[#fields + 1] = 'last_ms'
+    fields[#fields + 1] = fmt(t)
   end
   -- The cycle graph only contains transfer edges (P2P_SEND/BANK_TRANSFER).
   if txnType == 'P2P_SEND' or txnType == 'BANK_TRANSFER' then
-    local lastTransfer = n(redis.call('HGET', edgeKey, 'last_transfer_ms'))
-    if t >= lastTransfer then
-      redis.call('HSET', edgeKey, 'last_transfer_ms', fmt(t))
+    if t >= n(edge[2]) then
+      fields[#fields + 1] = 'last_transfer_ms'
+      fields[#fields + 1] = fmt(t)
       redis.call('ZADD', outKey, fmt(t), recipientID)
-      local size = redis.call('ZCARD', outKey)
-      if size > 50 then redis.call('ZREMRANGEBYRANK', outKey, 0, size - 51) end
+      local count = redis.call('ZCARD', outKey)
+      if count > 50 then redis.call('ZREMRANGEBYRANK', outKey, 0, count - 51) end
     end
     redis.call('ZREMRANGEBYSCORE', outKey, '-inf', '(' .. fmt(watermark - edgeRetentionMS))
   end
+  redis.call('HSET', edgeKey, unpack(fields))
 end
 
 if agentID ~= '' then
@@ -420,10 +441,7 @@ end
 
 local snapshot = eventID .. '|' .. deviceID .. '|' .. string.format('%.10f', lat) .. '|' ..
   string.format('%.10f', lon) .. '|' .. sim .. '|' .. fmt(simchg) .. '|' .. fmt(lastCashoutAfter)
-redis.call('ZADD', histKey, fmt(t), snapshot)
-local hsize = redis.call('ZCARD', histKey)
-if hsize > histCap then redis.call('ZREMRANGEBYRANK', histKey, 0, hsize - histCap - 1) end
-redis.call('ZREMRANGEBYSCORE', histKey, '-inf', '(' .. fmt(watermark - windowRetentionMS))
+addHistory(histKey, snapshot, watermark - windowRetentionMS)
 
 -- Recipient history carries the recipient's own last-known attributes and its
 -- cash-out clock; an incoming event must not overwrite them with sender data.
@@ -436,10 +454,7 @@ if recipientID ~= '' and recipientID ~= senderID then
   if recipientOut == 1 and t > rCash then rCash = t end
   local rSnapshot = eventID .. '|' .. rDevice .. '|' .. string.format('%.10f', rLat) .. '|' ..
     string.format('%.10f', rLon) .. '|' .. rSIM .. '|' .. fmt(rSIMChg) .. '|' .. fmt(rCash)
-  redis.call('ZADD', recipHistKey, fmt(t), rSnapshot)
-  local rsize = redis.call('ZCARD', recipHistKey)
-  if rsize > histCap then redis.call('ZREMRANGEBYRANK', recipHistKey, 0, rsize - histCap - 1) end
-  redis.call('ZREMRANGEBYSCORE', recipHistKey, '-inf', '(' .. fmt(watermark - windowRetentionMS))
+  addHistory(recipHistKey, rSnapshot, watermark - windowRetentionMS)
 end
 
 if t >= lastSeen or lastSeen == 0 then
@@ -465,9 +480,8 @@ end
 
 -- Trim daily / agent buckets only when this is not a late backfill.
 if t >= watermark then
-  local fields = redis.call('HKEYS', dailyKey)
-  for _, field in ipairs(fields) do
-    if field < dayCutoff then redis.call('HDEL', dailyKey, field) end
+  for i = 1, #daily, 2 do
+    if daily[i] < dayCutoff then redis.call('HDEL', dailyKey, daily[i]) end
   end
   if agentID ~= '' then
     local hours = redis.call('HKEYS', agentHrKey)
@@ -483,16 +497,16 @@ end
 
 redis.call('EXPIRE', stateKey, stateTTLS)
 redis.call('EXPIRE', histKey, windowTTLS)
-redis.call('EXPIRE', sendKey, windowTTLS)
-redis.call('EXPIRE', inKey, windowTTLS)
-redis.call('EXPIRE', recipKey, windowTTLS)
-redis.call('EXPIRE', dailyKey, windowTTLS)
-redis.call('EXPIRE', devKey, deviceTTLS)
-redis.call('EXPIRE', recipSendersKey, deviceTTLS)
+if size[sendKey] > 0 then redis.call('EXPIRE', sendKey, windowTTLS) end
+if size[inKey] > 0 then redis.call('EXPIRE', inKey, windowTTLS) end
+if size[recipKey] > 0 then redis.call('EXPIRE', recipKey, windowTTLS) end
+if senderOut == 1 or #daily > 0 then redis.call('EXPIRE', dailyKey, windowTTLS) end
+if size[devKey] > 0 then redis.call('EXPIRE', devKey, deviceTTLS) end
+if size[recipSendersKey] > 0 then redis.call('EXPIRE', recipSendersKey, deviceTTLS) end
 redis.call('EXPIRE', recipStateKey, stateTTLS)
 redis.call('EXPIRE', recipHistKey, windowTTLS)
-redis.call('EXPIRE', recipSendKey, windowTTLS)
-redis.call('EXPIRE', recipInKey, windowTTLS)
+if size[recipSendKey] > 0 then redis.call('EXPIRE', recipSendKey, windowTTLS) end
+if size[recipInKey] > 0 then redis.call('EXPIRE', recipInKey, windowTTLS) end
 if recipientID ~= '' then
   redis.call('EXPIRE', edgeKey, edgeTTLS)
   redis.call('EXPIRE', outKey, edgeTTLS)
@@ -510,7 +524,7 @@ end
 redis.call('SET', dedupe, '1', 'EX', dedupeTTLS)
 
 return cjson.encode({
-  status='ok', capped=capped, cycle_len=cycleLength, cycle_us=cycleUS,
+  status='ok', capped=capped, cycle_len=cycleLength, cycle_us=math.floor(cycleUS),
   vel1m=vel1m, vel10m=vel10m, vel1h=vel1h, amt10m=amt10m, amt24h=amt24h,
   distinct_recip=distinctRecip, recip_present=recipPresent, small_run=smallRun,
   daily_count=dailyCount, daily_sum=dailySum, daily_sumsq=dailySumsq,

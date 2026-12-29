@@ -52,7 +52,6 @@ type Store struct {
 	dedupeTTL     time.Duration
 	script        *redis.Script
 	hooks         Hooks
-	dayKeys       sync.Map // UTC day number -> []string, oldest first
 	hourKeys      sync.Map // UTC hour number -> []string, oldest first
 	location      *time.Location
 	prefix        string
@@ -376,8 +375,7 @@ func (s *Store) scriptInput(ev *events.Event) []byte {
 		HistCap:                 cfg.Caps.StateHistory,
 		DayKey:                  currentDay,
 		DayCutoff:               eventTime.AddDate(0, 0, -cfg.Stats.DailyBuckets+1).Format("20060102"),
-		DayKeys:                 s.dayKeysFor(eventTime, cfg.Stats.DailyWindowDays),
-		HourKeys:                s.hourKeysFor(eventTime),
+		DayFrom:                 eventTime.AddDate(0, 0, -cfg.Stats.DailyWindowDays+1).Format("20060102"),
 		CurrentHour:             currentHour,
 		HourCutoff:              eventTime.Add(-time.Duration(cfg.Retention.WindowTTLS) * time.Second).Format("2006010215"),
 		AgentID:                 agentID,
@@ -403,6 +401,9 @@ func (s *Store) scriptInput(ev *events.Event) []byte {
 		CycleBudgetMS:           cfg.Cycle.TimeBudgetMS,
 		CycleCacheS:             cfg.Cycle.CacheTTLS,
 		Namespace:               s.prefix,
+	}
+	if agentID != "" {
+		p.HourKeys = s.hourKeysFor(eventTime)
 	}
 	payload, err := json.Marshal(p)
 	if err != nil {
@@ -436,8 +437,8 @@ type scriptPayload struct {
 	HistCap                 int      `json:"hist_cap"`
 	DayKey                  string   `json:"day_key"`
 	DayCutoff               string   `json:"day_cutoff"`
-	DayKeys                 []string `json:"day_keys"`
-	HourKeys                []string `json:"hour_keys"`
+	DayFrom                 string   `json:"day_from"`
+	HourKeys                []string `json:"hour_keys,omitempty"` // agent events only
 	CurrentHour             string   `json:"current_hour"`
 	HourCutoff              string   `json:"hour_cutoff"`
 	AgentID                 string   `json:"agent_id"`
@@ -463,19 +464,6 @@ type scriptPayload struct {
 	CycleBudgetMS           int      `json:"cycle_budget_ms"`
 	CycleCacheS             int      `json:"cycle_cache_s"`
 	Namespace               string   `json:"namespace,omitempty"`
-}
-
-func (s *Store) dayKeysFor(eventTime time.Time, days int) []string {
-	key := eventTime.UnixMilli() / 86_400_000
-	if cached, ok := s.dayKeys.Load(key); ok {
-		return cached.([]string)
-	}
-	keys := make([]string, 0, days)
-	for i := days - 1; i >= 0; i-- {
-		keys = append(keys, eventTime.AddDate(0, 0, -i).Format("20060102"))
-	}
-	actual, _ := s.dayKeys.LoadOrStore(key, keys)
-	return actual.([]string)
 }
 
 func (s *Store) hourKeysFor(eventTime time.Time) []string {

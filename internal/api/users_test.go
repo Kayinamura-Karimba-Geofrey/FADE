@@ -82,15 +82,19 @@ func scopesFor(role string) map[string]bool {
 	return out
 }
 
-func TestClientKeyPrefersForwardedFor(t *testing.T) {
-	r, _ := http.NewRequest(http.MethodPost, "/v1/auth/login", nil)
-	r.RemoteAddr = "127.0.0.1:5555"
-	if got := clientKey(r); got != "127.0.0.1:5555" {
-		t.Fatalf("got %q", got)
+func TestLoginKeyIgnoresSpoofableParts(t *testing.T) {
+	key := func(remote, forwarded, username string) string {
+		r, _ := http.NewRequest(http.MethodPost, "/v1/auth/login", nil)
+		r.RemoteAddr = remote
+		r.Header.Set("X-Forwarded-For", forwarded)
+		return loginKey(r, username)
 	}
-	r.Header.Set("X-Forwarded-For", "203.0.113.7, 10.0.0.1")
-	if got := clientKey(r); got != "203.0.113.7" {
-		t.Fatalf("got %q", got)
+	want := key("192.0.2.1:5555", "", "admin")
+	if got := key("192.0.2.1:6666", "203.0.113.7", " Admin "); got != want {
+		t.Fatalf("port, header or username case changed the key: %q != %q", got, want)
+	}
+	if key("192.0.2.2:5555", "", "admin") == want || key("192.0.2.1:5555", "", "analyst1") == want {
+		t.Fatal("different addresses and usernames must not share a key")
 	}
 }
 

@@ -3,7 +3,7 @@
   "job_id": 9001,
   "dataset": {
     "name": "golden",
-    "hash": "2723a337181c3352dbce52a6e2b0f15c6202e857049e312863e57276239f7583",
+    "hash": "106dfdafe51638f6d9a2052c0c3b276239ca83b2c1e14e480355dd48e7411677",
     "warmup_days": 0,
     "events": 506,
     "scored": 465,

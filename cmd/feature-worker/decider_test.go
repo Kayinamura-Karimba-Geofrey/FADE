@@ -14,7 +14,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/docker/go-connections/nat"
 	"github.com/redis/go-redis/v9"
 	"github.com/testcontainers/testcontainers-go"
 	"github.com/testcontainers/testcontainers-go/wait"
@@ -58,11 +57,11 @@ func startContainer(t *testing.T, req testcontainers.ContainerRequest) (string, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	port, err := c.MappedPort(ctx, nat.Port(req.ExposedPorts[0]))
+	port, err := c.MappedPort(ctx, req.ExposedPorts[0])
 	if err != nil {
 		t.Fatal(err)
 	}
-	return host, port.Int()
+	return host, int(port.Num())
 }
 
 func TestAsyncDecisionsRefuseToStartWithoutLists(t *testing.T) {

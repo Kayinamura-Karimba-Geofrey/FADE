@@ -238,7 +238,7 @@ func buildDecider(ctx context.Context, cfg *config.Config, logger *slog.Logger,
 
 func newRouter(metrics *obs.Metrics, logger *slog.Logger, rdb *redis.Client, consumer *ingest.Consumer) http.Handler {
 	r := chi.NewRouter()
-	r.Use(middleware.RequestID, middleware.RealIP, middleware.Recoverer)
+	r.Use(middleware.RequestID, middleware.Recoverer)
 	r.Use(obs.HTTPMiddleware(metrics))
 
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {

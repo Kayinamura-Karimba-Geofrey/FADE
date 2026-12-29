@@ -1,0 +1,4 @@
+# LightGBM: out-of-bounds write from a crafted model file. No fixed release
+# exists. Models load only from MODEL_ROOT and reloads need SCORER_ADMIN_TOKEN,
+# so an attacker cannot supply one. Remove once a patched version ships.
+CVE-2026-92786

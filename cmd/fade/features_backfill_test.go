@@ -122,8 +122,7 @@ func snapshot(t *testing.T, ctx context.Context, rdb *redis.Client) map[string]s
 	t.Helper()
 	out := map[string]string{}
 	iter := rdb.Scan(ctx, 0, "*", 1000).Iterator()
-	for iter.Next(ctx) {
-		key := iter.Val()
+	for key := range iter.Vals(ctx) {
 		if strings.HasPrefix(key, "dedupe:") {
 			continue // dedupe TTLs legitimately differ between two runs
 		}

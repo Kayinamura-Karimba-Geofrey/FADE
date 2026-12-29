@@ -12,7 +12,7 @@ dependencies = []
 generator = [
     "numpy==2.2.6",
     "pandas==2.2.3",
-    "pyarrow==18.1.0",
+    "pyarrow==23.0.1",
     "zstandard==0.25.0",
     "python-ulid==4.0.1",
     "pydantic==2.10.6",
@@ -30,7 +30,7 @@ ml = [
     "uvicorn==0.34.0",
     "pydantic==2.10.6",
     "pandas==2.2.3",
-    "pyarrow==18.1.0",
+    "pyarrow==23.0.1",
     "optuna==4.2.0",
     "prometheus-client==0.21.1",
 ]

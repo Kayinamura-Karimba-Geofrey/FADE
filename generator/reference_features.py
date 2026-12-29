@@ -726,7 +726,8 @@ class FeatureComputer:
                     for neighbour, score in self.out_edges.get(node, {}).items()
                     if min_score < score <= t
                 ]
-                edges.sort()
+                # Newest first; ties in reverse name order, like ZREVRANGEBYSCORE.
+                edges.sort(reverse=True)
                 for _, neighbour in edges[:max_neighbors]:
                     if neighbour == sender_id:
                         found = depth + 2

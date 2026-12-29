@@ -460,3 +460,63 @@ func TestCycleSearchTimeIsMeasured(t *testing.T) {
 		t.Fatal("cycle search reported no elapsed time")
 	}
 }
+
+// A replay runs hours of events within the cache TTL, so a cached "no cycle"
+// must expire by event time or later rounds of a ring are missed.
+func TestCycleCacheExpiresByEventTime(t *testing.T) {
+	if testRedisAddr == "" {
+		t.Skip("set FADE_TEST_REDIS_ADDR or start Docker")
+	}
+	client := redis.NewClient(&redis.Options{Addr: testRedisAddr})
+	defer client.Close()
+	store := NewStoreWithNamespace(client, testConfig, time.Minute, time.Hour, Hooks{}, "cyclecache:")
+	base := time.Now()
+	send := func(i int, from, to string, after time.Duration) int64 {
+		ev := benchEvent(i, base.Add(after))
+		ev.TxnType, ev.AgentID, ev.Recipient.IsAgent = events.P2PSend, nil, false
+		ev.Sender.AccountID, ev.Recipient.AccountID = from, to
+		vector, _, err := store.Compute(context.Background(), ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return vector.CycleLen2To4
+	}
+	if got := send(1, "ring_a", "ring_b", 0); got != 0 {
+		t.Fatalf("opening transfer: got %d", got)
+	}
+	if got := send(2, "ring_b", "ring_a", 2*time.Minute); got != 2 {
+		t.Fatalf("closing transfer: got %d want 2", got)
+	}
+	if got := send(3, "ring_a", "ring_b", 40*time.Minute); got != 2 {
+		t.Fatalf("second round: got %d want 2", got)
+	}
+}
+
+// The neighbour limit must keep the newest transfers, not the oldest.
+func TestCycleSearchFollowsNewestEdges(t *testing.T) {
+	if testRedisAddr == "" {
+		t.Skip("set FADE_TEST_REDIS_ADDR or start Docker")
+	}
+	client := redis.NewClient(&redis.Options{Addr: testRedisAddr})
+	defer client.Close()
+	store := NewStoreWithNamespace(client, testConfig, time.Minute, time.Hour, Hooks{}, "cyclenewest:")
+	base := time.Now()
+	var got int64
+	last := testConfig.Cycle.MaxNeighbors + 3
+	for i := 0; i <= last; i++ {
+		ev := benchEvent(i, base.Add(time.Duration(i)*time.Minute))
+		ev.TxnType, ev.AgentID, ev.Recipient.IsAgent = events.P2PSend, nil, false
+		ev.Sender.AccountID, ev.Recipient.AccountID = "busy", fmt.Sprintf("other_%02d", i)
+		if i == last {
+			ev.Sender.AccountID, ev.Recipient.AccountID = fmt.Sprintf("other_%02d", i-1), "busy"
+		}
+		vector, _, err := store.Compute(context.Background(), ev)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got = vector.CycleLen2To4
+	}
+	if got != 2 {
+		t.Fatalf("return transfer to a busy account: got %d want 2", got)
+	}
+}

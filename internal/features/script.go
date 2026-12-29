@@ -95,8 +95,9 @@ local function findCycle(deadline)
     local nextLevel = {}
     for _, node in ipairs(frontier) do
       if micros() > deadline then return 0 end
-      local edges = redis.call('ZRANGEBYSCORE', ns .. 'g:out:' .. node,
-        minScore, maxScore, 'LIMIT', 0, a.cycle_neighbors)
+      -- Newest first, so a busy account's limit never drops its latest edges.
+      local edges = redis.call('ZREVRANGEBYSCORE', ns .. 'g:out:' .. node,
+        maxScore, minScore, 'LIMIT', 0, a.cycle_neighbors)
       for _, neighbour in ipairs(edges) do
         if neighbour == senderID then return hop + 1 end
         if hop < a.cycle_hops and not visited[neighbour] then
@@ -121,8 +122,11 @@ local function cycleResult(watermark)
   local cacheKey
   if t >= watermark and a.cycle_cache_s > 0 then
     cacheKey = ns .. 'cyc:' .. senderID .. ':' .. recipientID
-    local cached = tonumber(redis.call('GET', cacheKey))
-    if cached then return cached, micros() - start, nil end
+    -- Age is measured in event time: a replay covers hours within the TTL.
+    local length, at = string.match(redis.call('GET', cacheKey) or '', '^(%d+):(%d+)$')
+    if at and t >= n(at) and t - n(at) < a.cycle_cache_s * 1000 then
+      return n(length), micros() - start, nil
+    end
   end
   local length = findCycle(micros() + a.cycle_budget_ms * 1000)
   return length, micros() - start, cacheKey
@@ -517,7 +521,7 @@ if agentID ~= '' then
 end
 
 if cycleCacheKey then
-  redis.call('SET', cycleCacheKey, cycleLength, 'EX', a.cycle_cache_s)
+  redis.call('SET', cycleCacheKey, cycleLength .. ':' .. fmt(t), 'EX', a.cycle_cache_s)
 end
 
 -- 5. Acknowledge only after every mutation succeeded.

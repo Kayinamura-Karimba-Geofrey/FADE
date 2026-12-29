@@ -28,7 +28,16 @@ def test_reference_vector_has_every_contract_field() -> None:
     assert vectors
     assert list(vectors[0]) == list(FEATURE_FIELDS)
     assert all(vector["feature_schema_version"] == "1.0.0" for vector in vectors)
-    assert {vector["cycle_len_2_4"] for vector in vectors} >= {0, 2, 3, 4}
+    assert {vector["cycle_len_2_4"] for vector in vectors} >= {0, 2, 4}
+
+
+def test_cycle_search_finds_three_hops_and_keeps_newest_edges() -> None:
+    computer = FeatureComputer(load_config(CONFIG))
+    limit = int(computer.cycle_cfg["max_neighbors"])
+    # b pays many accounts; only the newest one, c, pays a.
+    computer.out_edges["b"] = {f"old_{i}": i + 1 for i in range(limit + 2)} | {"c": limit + 3}
+    computer.out_edges["c"] = {"a": limit + 4}
+    assert computer._cycle_length("a", "b", limit + 5) == 3
 
 
 def test_reference_is_deterministic() -> None:

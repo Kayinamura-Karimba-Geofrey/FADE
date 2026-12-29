@@ -32,7 +32,7 @@ jobs:
       - name: Audit locked dependencies and scan checked-out files for secrets
         run: |
           docker run --rm -v "$PWD:/src:ro" "$TRIVY_IMAGE" fs \
-            --scanners vuln,secret --skip-dirs /src/.git --exit-code 1 /src
+            --scanners vuln,secret --skip-dirs /src/.git --ignorefile /src/.trivyignore --exit-code 1 /src
 
   images:
     runs-on: ubuntu-latest

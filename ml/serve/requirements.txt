@@ -4,7 +4,7 @@ pydantic==2.10.6
 prometheus-client==0.21.1
 numpy==2.2.6
 pandas==2.2.3
-pyarrow==18.1.0
+pyarrow==23.0.1
 scikit-learn==1.6.1
 lightgbm==4.6.0
 shap==0.47.2

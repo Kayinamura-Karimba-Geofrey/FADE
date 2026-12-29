@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"net"
 	"net/http"
 	"strings"
 	"sync"
@@ -316,6 +317,8 @@ func nullHash(v string) any {
 // ------------------------------------------------------------- login throttle
 
 // loginThrottle bounds failed logins per client address.
+const maxThrottleEntries = 10_000
+
 type loginThrottle struct {
 	mu       sync.Mutex
 	failures map[string]*throttleEntry
@@ -352,6 +355,14 @@ func (t *loginThrottle) fail(key string) {
 	defer t.mu.Unlock()
 	e, ok := t.failures[key]
 	if !ok || t.now().After(e.until) {
+		// Callers choose usernames, so drop expired entries before growing.
+		if len(t.failures) >= maxThrottleEntries {
+			for k, old := range t.failures {
+				if t.now().After(old.until) {
+					delete(t.failures, k)
+				}
+			}
+		}
 		e = &throttleEntry{}
 		t.failures[key] = e
 	}
@@ -417,11 +428,6 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 	if store == nil {
 		return
 	}
-	if s.throttle.blocked(clientKey(r)) {
-		writeProblem(w, r, http.StatusTooManyRequests, "LOGIN_THROTTLED", "Too many attempts",
-			"too many failed sign-in attempts; try again later")
-		return
-	}
 	body, ok := readBody(w, r, MaxDecideBody, "login JSON")
 	if !ok {
 		return
@@ -435,10 +441,16 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 			"username and password are required")
 		return
 	}
+	key := loginKey(r, in.Username)
+	if s.throttle.blocked(key) {
+		writeProblem(w, r, http.StatusTooManyRequests, "LOGIN_THROTTLED", "Too many attempts",
+			"too many failed sign-in attempts; try again later")
+		return
+	}
 	now := time.Now().UTC()
 	user, err := store.Login(r.Context(), in.Username, in.Password, in.Code, now)
 	if err != nil {
-		s.throttle.fail(clientKey(r))
+		s.throttle.fail(key)
 		switch {
 		case errors.Is(err, ErrMFARequired):
 			writeProblem(w, r, http.StatusUnauthorized, "MFA_REQUIRED", "Verification code required",
@@ -457,7 +469,7 @@ func (s *Server) login(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
-	s.throttle.succeed(clientKey(r))
+	s.throttle.succeed(key)
 	cfg := s.tokens()
 	access, err := s.deps.TokenIssuer.SignToken(user.ID, user.Role, cfg.AccessTTL)
 	if err != nil {
@@ -722,15 +734,22 @@ func sortStrings(v []string) {
 	}
 }
 
-func clientKey(r *http.Request) string {
-	if ip := r.Header.Get("X-Forwarded-For"); ip != "" {
-		if idx := strings.IndexByte(ip, ','); idx >= 0 {
-			ip = ip[:idx]
-		}
-		return strings.TrimSpace(ip)
+// clientHost is the direct peer's address.
+func clientHost(r *http.Request) string {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
 	}
-	return r.RemoteAddr
+	return host
+}
+
+// loginKey identifies one guesser and account. Forwarding headers are ignored
+// because any caller can set them, and the port because it changes on every
+// connection. Dashboard users share its address, so the username keeps one
+// person's failures from locking out the others.
+func loginKey(r *http.Request, username string) string {
+	return clientHost(r) + "|" + shortHash(strings.ToLower(strings.TrimSpace(username)))
 }
 
 func hashUA(r *http.Request) string { return shortHash(r.UserAgent()) }
-func hashIP(r *http.Request) string { return shortHash(clientKey(r)) }
+func hashIP(r *http.Request) string { return shortHash(clientHost(r)) }

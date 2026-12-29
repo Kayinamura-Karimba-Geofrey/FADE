@@ -112,7 +112,6 @@ func NewRouter(d Deps) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(echoRequestID)
-	r.Use(middleware.RealIP)
 	r.Use(s.recoverer)
 	r.Use(s.cors)
 	r.Use(middleware.Compress(5, "application/json"))
